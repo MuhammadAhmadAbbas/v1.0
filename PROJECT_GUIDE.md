@@ -1,0 +1,126 @@
+# DC Circuit Nodal Analyzer — Project Features & Viva Guide
+
+A complete reference covering every feature, module, electrical model, and viva preparation topic for the **DC Circuit Nodal Analyzer** web application.
+
+---
+
+## 1. Architecture & File Structure
+
+The application is built in plain HTML, CSS, and JavaScript with zero external libraries or build tools:
+
+| File | Role | Key Exports / Responsibilities |
+| :--- | :--- | :--- |
+| `index.html` | Layout & Structure | Top toolbar, component palette, `<canvas id="circuit-canvas">`, Inspector, Results, collapsible Learning Lab, and `#help-modal`. |
+| `style.css` | Dark-Mode Engineering UI | Slate/cyan dark theme (`#0b1120` / `#0f172a`), responsive 3-column grid, toolbar badges, hover tooltip, and modal styles. |
+| `solver.js` | MNA Circuit Solver | `window.CircuitSolver` (`solveCircuit`, `gaussianElimination`) — validates circuits, merges wires, assembles $Ax = z$, and solves for voltages/currents. |
+| `renderer.js` | Canvas Renderer & Animator | `window.CircuitRenderer` (`render`, `exportPNG`, `computeEdgeFlows`) — HiDPI drawing, camera zoom/pan, symbols, glowing current dots, and node badges. |
+| `editor.js` | Interactive Schematic Editor | `window.CircuitEditor` (`createEditor`) — `screenToWorld`/`worldToScreen`, mouse/wheel/keyboard input, orthogonal wire dragging, Undo/Redo, JSON save/load. |
+| `tests.js` | Automated Self-Tests | `window.CircuitTests` (`runAll`) — 10 hand-calculated DC circuit & error validation tests. |
+| `app.js` | Application Controller | Wires UI controls, Inspector, Results & Power Table, Hover Probe, Learning Lab, and keyboard shortcuts (`Space` Run/Stop). |
+
+---
+
+## 2. Important Features & Details
+
+### A. Modified Nodal Analysis (MNA) Solver (`solver.js`)
+- **Wire Merging (Union-Find):** Collapses all connected `wire` and closed `switch` segments into single electrical nodes using `find` (with path compression) and `union`. Ground-connected nodes are assigned index `0` (`GND`); remaining nodes are indexed `1..N` (`N1..Nn`).
+- **MNA System ($A \cdot x = z$):**
+  - **Conductance block ($G$):** Resistors ($g = 1/R$) and open switches ($g = 10^{-10}\text{ S}$) are stamped with $+g$ on diagonals and $-g$ on off-diagonals.
+  - **Voltage branches ($B, C, E$):** Ideal DC voltage sources and `0 V` ideal ammeters add an extra current unknown $I_k$ and enforce $V(n_+) - V(n_-) = V_s$.
+  - **Current sources ($I$):** Ideal DC current sources stamp $-I_s$ at the leaving node (`n1`) and $+I_s$ at the entering node (`n2`) directly into the RHS vector $z$.
+- **Linear Solver:** `gaussianElimination(A, b)` clones `[A | b]` and solves via Gauss-Jordan elimination with partial pivoting, preserving raw `A`, `z`, `x`, and `unknownLabels` for inspection.
+
+### B. Pre-Solve Validation & Error Highlighting (`solver.js`, `renderer.js`)
+Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges` and `errorNodes` to highlight offending parts in red:
+1. **Missing Ground:** Requires at least one `Ground` (`0 V`) reference.
+2. **Invalid Component Values:** Rejects resistors with `R <= 0` or non-finite values, and non-finite source values.
+3. **Shorted / Parallel Voltage Branches:** Detects voltage sources or `0 V` ammeters with both terminals on the same node, or two voltage branches connected in parallel across the same node pair.
+4. **Floating / Disconnected Nodes:** Runs BFS from `GND` (`0`) over conducting components to catch disconnected islands, and flags non-ground nodes with degree `1` (dangling open circuits / open-circuited current sources).
+5. **Singularity & `NaN` Guards:** Rejects pivots `< 1e-12` and checks `Number.isFinite` on all outputs.
+
+### C. Interactive HTML5 Canvas Editor (`editor.js`, `renderer.js`)
+- **HiDPI & Camera Transform:** Uses `window.devicePixelRatio` scaling plus `state.camera` (`zoom`, `panX`, `panY`).
+- **Zoom & Pan:**
+  - Mouse-wheel zoom centered on the cursor (`0.4x` to `3.0x`).
+  - Topbar **Zoom Out (`−`)**, live percentage badge (`100%`), **Zoom In (`+`)**, and **Reset** buttons.
+  - Panning via **Middle-Mouse drag**, **`Space` + Left-Click drag**, or the **Pan Canvas** tool.
+  - `screenToWorld(sx, sy)` and `worldToScreen(wx, wy)` keep hit-testing and grid snapping accurate at any zoom level.
+- **Editing & History:**
+  - Click-to-place on grid edges or dots; drag with **Wire** tool for L-shaped orthogonal wires.
+  - `R` rotates placement by `90°` (and flips polarity on selected polarized components).
+  - `Delete` / `Backspace` deletes the selected component.
+  - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)** with up to 100 JSON state snapshots.
+  - **Save JSON**, **Load JSON**, **Export PNG**, and **? Help** modal (`#help-modal`).
+
+### D. Placeable Components (8 Total)
+| Component | Symbol | Electrical Model |
+| :--- | :--- | :--- |
+| **Wire** | Solid line | `0 Ω` ideal short; merged by Union-Find. |
+| **Ground** | 3-bar earth | Reference node `0` (`0 V`). |
+| **Resistor** | Amber zig-zag | Conductance `g = 1 / R`. |
+| **DC Voltage Source** | Long `+` / short `−` plates | MNA voltage constraint `V(n+) - V(n-) = Vs`. |
+| **DC Current Source** | Circle with arrow (`−` → `+`) | Stamped into RHS `z` (`-Is` leaving, `+Is` entering). |
+| **Switch** | Lever contact (Closed / Open) | Closed = `0 Ω` short; Open = `1e10 Ω` air-gap. |
+| **Ideal Ammeter** | Circle `A` (`+` / `−`) | Modeled as `0 V` source in MNA; reads exact signed `x[N + k]`. |
+| **Ideal Voltmeter** | Circle `V` (`+` / `−`) | `∞ Ω` open circuit (draws `0 A`); reads `V(+) - V(-)`, or `---` if floating. |
+
+### E. Real-Time Animation, Power Table & Hover Probe
+- **Logarithmic Current Animation:** `computeEdgeFlows` propagates KCL currents across all wire trees via post-order DFS. A `requestAnimationFrame` loop animates glowing dots from `+` to `−` with speed and radius scaled logarithmically (`Math.log10(|I| * 1e6)`) so both `mA` and `A` are clearly visible.
+- **Live Switch Toggling:** Clicking any **Switch** while the simulation is running toggles it open/closed and immediately re-solves without stopping the animation.
+- **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and power (`µW`/`mW`/`W` via $P = V \cdot I$), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
+- **Hover Probe (`handleHoverProbe`):** Hovering over any solved node, wire, or component displays a floating multimeter tooltip (`#probe-tooltip`) with exact node voltage and branch current.
+
+### F. Learning Lab & Self-Test Suite
+- **Course Circuit Library:** 8 prebuilt circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series).
+- **Check My Answer Mode:** Verifies user-calculated node voltages or resistor currents within `1%` tolerance (`✅ Correct` / `❌ Try Again`).
+- **Show Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
+- **Self-Test Suite (`tests.js`):** 10 hand-calculated DC circuits & error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`.
+
+---
+
+## 3. Viva Preparation Guide
+
+### Part A: Explaining the Solver (`solver.js`) in 2 Minutes
+1. **Node Merging:** Every grid dot is a vertex in a Union-Find structure. Wires and closed switches union their endpoints so connected segments collapse into one electrical node. Ground-connected roots become node `0` (`GND`), and all others become `N1..Nn`.
+2. **Validation:** Before building matrices, the solver checks for a Ground, valid positive resistor values, self-shorted or parallel voltage branches, and floating/open nodes (using BFS from `GND` plus a degree-1 check).
+3. **MNA Matrix Stamping:** We build an `(N + M) × (N + M)` system `A · x = z`, where `N` is active non-ground nodes and `M` is voltage branches (DC voltage sources + `0 V` ammeters). Resistors stamp `±1/R` into `G`, voltage branches stamp `±1` into `B`/`C` and `Vs` into `z`, and current sources stamp `∓Is` into `z`.
+4. **Solving & Extracting:** `gaussianElimination` uses Gauss-Jordan elimination with partial pivoting (rejecting pivots `< 1e-12`). From `x`, we read node voltages directly, compute resistor currents via Ohm's law, negate `x[N + k]` for delivered DC source current, and read `x[N + k]` directly for ammeters.
+
+### Part B: Explaining the Editor, Renderer & Power Analysis
+- **Coordinate System:** Mouse events convert CSS pixels → logical canvas pixels → world coordinates via `screenToWorld(sx, sy)`. Hit-test tolerances divide by `camera.zoom` so clicking feels identical at `0.4x` and `3.0x`.
+- **Wire Current Animation:** Because ideal wires have `0 V` drop, Ohm's law cannot find wire currents. Instead, `computeEdgeFlows` injects known component currents at each grid dot and runs a post-order DFS over wire trees to propagate exact KCL currents along every wire segment.
+- **Conservation of Power:** `buildPowerAnalysis` sums power supplied by sources ($V \cdot I > 0$) and power dissipated by resistors/loads ($|V_1 - V_2| \cdot |I|$), verifying `0.00%` error.
+
+---
+
+### Part C: 10 Likely Viva Questions & Model Answers
+
+1. **Why use Modified Nodal Analysis (MNA) instead of standard Nodal Analysis?**
+   > Standard nodal analysis cannot directly represent an ideal voltage source or ideal ammeter because they have zero internal resistance ($G = \infty$). MNA adds one extra current unknown and one voltage constraint equation per voltage branch.
+
+2. **Why is Ground (`node 0`) excluded from the matrix `A`?**
+   > Ground is the `0 V` reference node. Excluding it removes a linearly dependent KCL equation and makes the MNA matrix invertible for valid circuits.
+
+3. **How do you model an ideal Ammeter vs. an ideal Voltmeter in `solver.js`?**
+   > An ideal Ammeter (`0 Ω`) is modeled as a `0 V` voltage source in MNA (`z[m] = 0`), so it causes zero voltage drop and `x[N + k]` directly gives its signed current. An ideal Voltmeter (`∞ Ω`) is excluded from `conductingComponents`, draws `0 A`, and reads `V(+) - V(-)`.
+
+4. **How are DC Current Sources stamped into `A · x = z`?**
+   > Our KCL equations sum currents *leaving* each node. A current source pushing `Is` from `n1` (`−` tail) to `n2` (`+` head) adds `+Is` leaving `n1` and `-Is` leaving `n2` on the LHS—so moving them to the RHS vector `z` subtracts `Is` at `n1` (`z[n1-1] -= Is`) and adds `Is` at `n2` (`z[n2-1] += Is`).
+
+5. **How do you prevent `NaN` or `Infinity` on invalid circuits?**
+   > Pre-solve checks catch missing ground, `R <= 0`, shorted/parallel voltage branches, and floating nodes (BFS + degree-1 check) before solving. Inside `gaussianElimination`, any pivot `< 1e-12` returns `null`, and `Number.isFinite` guards all results.
+
+6. **How does your app know the current direction and magnitude along plain wires for animation?**
+   > `computeEdgeFlows` in `renderer.js` records the net current entering each grid dot from resistors/sources/ammeters, then runs a post-order DFS over each wire-connected component so every wire segment carries the exact KCL-balanced current.
+
+7. **Why did you scale the current-dot speed and size logarithmically?**
+   > Circuit currents span orders of magnitude (from `µA`/`mA` to several `A`). Linear scaling would make `1 mA` dots appear frozen or `10 A` dots a blur; `Math.log10(|I| * 1e6)` keeps both clearly visible.
+
+8. **How does cursor-centered zooming work in `editor.js`?**
+   > Before updating `camera.zoom`, `setZoomAt` converts the cursor's screen position to world coordinates `(wx, wy)`. After clamping the new zoom (`0.4`–`3.0`), it updates `panX = sx - wx * newZoom` and `panY = sy - wy * newZoom` so `(wx, wy)` stays pinned under the cursor.
+
+9. **How is Undo/Redo implemented?**
+   > `editor.js` stores immutable JSON snapshots of `{ edges, grounds, nextId }` in a `history` array (up to 100 entries) with a `historyIndex` pointer, allowing instant `Ctrl+Z` / `Ctrl+Y` restoration.
+
+10. **How do you verify that your solver is mathematically accurate?**
+    > Two ways: (1) the **Power Analysis Table** checks `Total Power Supplied` vs. `Total Power Dissipated` (`0.00%` error), and (2) `tests.js` runs 10 hand-calculated benchmark circuits (series, divider, parallel, mixed, balanced/unbalanced Wheatstone bridges, superposition, switches, and error cases) comparing simulated values against exact analytical answers within `1e-6`.
