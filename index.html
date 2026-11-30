@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DC Circuit Nodal Analyzer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>DC Circuit Nodal Analyzer</h1>
+      <span class="subtitle">HTML5 Canvas Schematic Editor &amp; Modified Nodal Analysis</span>
+    </div>
+    <div class="actions">
+      <button id="btn-undo" class="btn" type="button" title="Ctrl+Z" disabled>Undo</button>
+      <button id="btn-redo" class="btn" type="button" title="Ctrl+Y" disabled>Redo</button>
+      <span class="divider"></span>
+      <button id="btn-zoom-out" class="btn" type="button" title="Zoom Out">−</button>
+      <span id="zoom-label" class="zoom-badge">100%</span>
+      <button id="btn-zoom-in" class="btn" type="button" title="Zoom In">+</button>
+      <button id="btn-zoom-reset" class="btn" type="button" title="Reset View (100%)">Reset</button>
+      <span class="divider"></span>
+      <button id="btn-save-json" class="btn" type="button">Save JSON</button>
+      <button id="btn-load-json" class="btn" type="button">Load JSON</button>
+      <input id="file-load-json" type="file" accept=".json,application/json" hidden />
+      <button id="btn-export-png" class="btn" type="button">Export PNG</button>
+      <span class="divider"></span>
+      <button id="btn-tests" class="btn" type="button">Run Self-Tests</button>
+      <button id="btn-example" class="btn" type="button">Load Series Example</button>
+      <button id="btn-clear" class="btn" type="button">Clear</button>
+      <button id="btn-learning-toggle" class="btn" type="button">Learning Lab ▾</button>
+      <button id="btn-help" class="btn" type="button" title="Keyboard Shortcuts">? Help</button>
+      <button id="btn-run" class="btn btn-primary" type="button">Run</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="palette" aria-label="Component Tools">
+      <h2>Components</h2>
+      <div class="tool-list" id="tool-list">
+        <button class="tool-btn active" data-tool="select" type="button">Select / Edit</button>
+        <button class="tool-btn" data-tool="pan" type="button">Pan Canvas</button>
+        <button class="tool-btn" data-tool="wire" type="button">Wire (Drag / Click)</button>
+        <button class="tool-btn" data-tool="resistor" type="button">Resistor (Ω)</button>
+        <button class="tool-btn" data-tool="source" type="button">DC Voltage Source (V)</button>
+        <button class="tool-btn" data-tool="current_source" type="button">DC Current Source (A)</button>
+        <button class="tool-btn" data-tool="ammeter" type="button">Ammeter (A)</button>
+        <button class="tool-btn" data-tool="voltmeter" type="button">Voltmeter (V)</button>
+        <button class="tool-btn" data-tool="switch" type="button">Switch (Open/Closed)</button>
+        <button class="tool-btn" data-tool="ground" type="button">Ground (0V)</button>
+        <button class="tool-btn" data-tool="delete" type="button">Delete</button>
+      </div>
+
+      <div class="orientation-pill">
+        <span>Placement Angle (R)</span>
+        <strong id="orientation-label">0°</strong>
+      </div>
+
+      <div class="instructions">
+        <h3>Controls</h3>
+        <ul>
+          <li><strong>Click-to-place:</strong> Click any grid edge or dot.</li>
+          <li><strong>Drag Wire:</strong> Drag between dots to draw orthogonal wires.</li>
+          <li><strong>Rotate:</strong> Press <kbd>R</kbd> to rotate 90°.</li>
+          <li><strong>Delete:</strong> Press <kbd>Del</kbd> or <kbd>Backspace</kbd>.</li>
+          <li><strong>Undo / Redo:</strong> <kbd>Ctrl+Z</kbd> / <kbd>Ctrl+Y</kbd>.</li>
+        </ul>
+      </div>
+    </aside>
+
+    <section class="canvas-panel">
+      <canvas id="circuit-canvas" width="760" height="520" aria-label="Circuit schematic canvas"></canvas>
+      <div id="probe-tooltip" class="probe-tooltip" hidden></div>
+    </section>
+
+    <aside class="sidebar">
+      <section class="card" id="inspector-card">
+        <h2>Inspector</h2>
+        <div id="inspector-content" class="muted">
+          Click a component on the canvas to inspect or edit its value.
+        </div>
+      </section>
+
+      <section class="card" id="results-card">
+        <h2>Simulation Results</h2>
+        <div id="results-content" class="muted">
+          Build a circuit with a Ground and click <strong>Run</strong>.
+        </div>
+      </section>
+
+      <section class="card" id="learning-panel">
+        <div class="card-header-row">
+          <h2>Learning Lab</h2>
+          <button id="btn-collapse-learning" class="btn-icon" type="button" title="Collapse/Expand">−</button>
+        </div>
+
+        <div id="learning-body">
+          <div class="tab-bar" role="tablist">
+            <button class="tab-btn active" data-tab="library" type="button">Library &amp; Quiz</button>
+            <button class="tab-btn" data-tab="math" type="button">Show Solver Math</button>
+          </div>
+
+          <!-- Tab 1: Course Circuit Library + Check My Answer -->
+          <div id="tab-library" class="tab-pane active">
+            <div class="field">
+              <label for="library-select">Course Circuit Library</label>
+              <div class="inline-row">
+                <select id="library-select"></select>
+                <button id="btn-load-library" class="btn btn-primary" type="button">Load</button>
+              </div>
+              <p id="library-desc" class="muted"></p>
+            </div>
+
+            <hr class="sep" />
+
+            <div class="quiz-box">
+              <h3>Check My Answer (1% Tol.)</h3>
+              <div class="field">
+                <label for="quiz-type">Quantity</label>
+                <select id="quiz-type">
+                  <option value="voltage">Node Voltage (V)</option>
+                  <option value="current">Resistor Current (A)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="quiz-target">Target</label>
+                <select id="quiz-target"></select>
+              </div>
+              <div class="field">
+                <label for="quiz-answer">Your Hand-Calculated Value</label>
+                <div class="inline-row">
+                  <input id="quiz-answer" type="number" step="any" placeholder="e.g. 6.0" />
+                  <button id="btn-check-answer" class="btn btn-primary" type="button">Check</button>
+                </div>
+              </div>
+              <div id="quiz-feedback" class="muted"></div>
+            </div>
+          </div>
+
+          <!-- Tab 2: Live MNA Matrix Inspector -->
+          <div id="tab-math" class="tab-pane">
+            <div id="math-content" class="muted">
+              Run a circuit to inspect the live MNA matrix equation <code>A · x = z</code> and step-by-step solution.
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <div id="help-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="help-modal-title">
+    <div class="modal-card">
+      <div class="card-header-row">
+        <h2 id="help-modal-title">Keyboard Shortcuts &amp; Tips</h2>
+        <button id="btn-close-help" class="btn-icon" type="button" aria-label="Close">×</button>
+      </div>
+      <table class="result-table">
+        <tbody>
+          <tr><td><kbd>Space</kbd> (Tap / Hold+Drag)</td><td>Run/Stop simulation · Hold + Drag to Pan</td></tr>
+          <tr><td><kbd>Scroll</kbd> / <kbd>Middle-Drag</kbd></td><td>Zoom (0.4x–3.0x) · Pan canvas</td></tr>
+          <tr><td><kbd>R</kbd></td><td>Rotate placement 90° (or flip selected DC source)</td></tr>
+          <tr><td><kbd>Delete</kbd> / <kbd>Backspace</kbd></td><td>Delete selected component</td></tr>
+          <tr><td><kbd>Ctrl+Z</kbd></td><td>Undo</td></tr>
+          <tr><td><kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd></td><td>Redo</td></tr>
+          <tr><td><strong>Drag (Wire tool)</strong></td><td>Draw orthogonal wires between grid dots</td></tr>
+          <tr><td><strong>Click Switch (Running)</strong></td><td>Toggle Open/Closed &amp; re-solve live</td></tr>
+          <tr><td><kbd>Esc</kbd></td><td>Close this help dialog</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script src="solver.js"></script>
+  <script src="tests.js"></script>
+  <script src="renderer.js"></script>
+  <script src="editor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
