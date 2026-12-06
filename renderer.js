@@ -38,13 +38,17 @@
   let rafId = null;
 
   /**
-   * Build BFS hop depths from source '+' terminals along directed current edges
-   * so glowing pulses split at parallel junctions and recombine downstream.
+   * Group series edges into contiguous branch chains between junctions and compute
+   * longest-path topological levels so parallel branches split & merge together.
    */
   function computePulseSchedule(edges, edgeFlows) {
-    const directed = [];
     const outAdj = new Map();
+    const inDeg = new Map();
+    const outDeg = new Map();
     const roots = new Set();
+    const sinks = new Set();
+
+    const inc = (map, k) => map.set(k, (map.get(k) || 0) + 1);
 
     for (const [key, flow] of edgeFlows.entries()) {
       const mag = Math.abs(flow.current);
@@ -55,42 +59,103 @@
       if (comp && (comp.type === "source" || comp.type === "current_source")) {
         // Inside voltage/current source, flow goes '-' -> '+'; external circuit starts at '+' (v)
         roots.add(v);
+        sinks.add(u);
         continue;
       }
       const item = { key, u, v, mag };
-      directed.push(item);
       if (!outAdj.has(u)) outAdj.set(u, []);
       outAdj.get(u).push(item);
+      inc(outDeg, u);
+      inc(inDeg, v);
+      if (!inDeg.has(u)) inDeg.set(u, 0);
+      if (!outDeg.has(v)) outDeg.set(v, 0);
     }
 
-    if (roots.size === 0 && directed.length > 0) {
-      roots.add(directed[0].u);
+    if (roots.size === 0 && outAdj.size > 0) {
+      roots.add(outAdj.keys().next().value);
     }
 
-    const depth = new Map();
-    const queue = [];
+    // Identify junction nodes (sources, sinks, splits, merges)
+    const junctions = new Set([...roots, ...sinks]);
+    for (const node of new Set([...inDeg.keys(), ...outDeg.keys()])) {
+      if ((inDeg.get(node) || 0) !== 1 || (outDeg.get(node) || 0) !== 1) {
+        junctions.add(node);
+      }
+    }
+
+    // Trace contiguous non-branching chains A -> ... -> B between junctions
+    const branches = [];
+    const jOutAdj = new Map();
+    const jInDeg = new Map();
+
+    for (const startNode of junctions) {
+      for (const e0 of outAdj.get(startNode) || []) {
+        const points = [startNode, e0.v];
+        const keys = [e0.key];
+        let curr = e0.v;
+        const seen = new Set([startNode, curr]);
+
+        while (!junctions.has(curr)) {
+          const nextEdges = outAdj.get(curr) || [];
+          if (nextEdges.length !== 1) break;
+          const ne = nextEdges[0];
+          if (seen.has(ne.v) && ne.v !== startNode) break;
+          seen.add(ne.v);
+          points.push(ne.v);
+          keys.push(ne.key);
+          curr = ne.v;
+          if (curr === startNode) break;
+        }
+
+        const branch = { from: startNode, to: curr, points, keys, mag: e0.mag };
+        branches.push(branch);
+        if (!jOutAdj.has(startNode)) jOutAdj.set(startNode, []);
+        jOutAdj.get(startNode).push(branch);
+        jInDeg.set(curr, (jInDeg.get(curr) || 0) + 1);
+        if (!jInDeg.has(startNode)) jInDeg.set(startNode, jInDeg.get(startNode) || 0);
+      }
+    }
+
+    // Longest-path topological levels on the reduced junction DAG
+    const level = new Map();
+    for (const r of roots) level.set(r, 0);
+
+    const topoQueue = [];
+    const remIn = new Map(jInDeg);
+    for (const [node, deg] of remIn.entries()) {
+      if (deg === 0 || roots.has(node)) {
+        if (!level.has(node)) level.set(node, 0);
+        if (deg === 0) topoQueue.push(node);
+      }
+    }
     for (const r of roots) {
-      depth.set(r, 0);
-      queue.push(r);
+      if (!topoQueue.includes(r)) topoQueue.push(r);
     }
 
-    while (queue.length > 0) {
-      const u = queue.shift();
-      const du = depth.get(u);
-      for (const edge of outAdj.get(u) || []) {
-        if (!depth.has(edge.v)) {
-          depth.set(edge.v, du + 1);
-          queue.push(edge.v);
+    const processed = new Set();
+    while (topoQueue.length > 0) {
+      const u = topoQueue.shift();
+      if (processed.has(u)) continue;
+      processed.add(u);
+      const lu = level.get(u) ?? 0;
+
+      for (const br of jOutAdj.get(u) || []) {
+        const prevL = level.get(br.to) ?? 0;
+        if (lu + 1 > prevL) level.set(br.to, lu + 1);
+        const nextDeg = (remIn.get(br.to) || 1) - 1;
+        remIn.set(br.to, nextDeg);
+        if (nextDeg <= 0 && !processed.has(br.to)) {
+          topoQueue.push(br.to);
         }
       }
     }
 
-    let maxDepth = 1;
-    for (const d of depth.values()) {
-      if (d > maxDepth) maxDepth = d;
+    let maxLevel = 1;
+    for (const l of level.values()) {
+      if (l > maxLevel) maxLevel = l;
     }
 
-    return { directed, depth, maxDepth };
+    return { branches, level, maxLevel };
   }
 
   function formatPulseBadge(amps) {
@@ -351,28 +416,35 @@
       const omegaVisual = 2 * Math.PI * 0.85;
 
       if (state.demoMode && !isAC) {
-        const { directed, depth, maxDepth } = computePulseSchedule(state.edges, edgeFlows);
+        const { branches, level, maxLevel } = computePulseSchedule(state.edges, edgeFlows);
         const phase = state.demoPaused
           ? state.demoFrozenPhase || 0
           : ((timestampSec * 0.16) % 1);
         state.demoCurrentPhase = phase;
 
-        for (const item of directed) {
-          const dU = depth.get(item.u);
-          if (dU === undefined) continue;
-          const t0 = dU / maxDepth;
-          const t1 = (dU + 1) / maxDepth;
+        for (const br of branches) {
+          const lFrom = level.get(br.from);
+          const lTo = level.get(br.to);
+          if (lFrom === undefined || lTo === undefined || lTo <= lFrom) continue;
+
+          const t0 = lFrom / maxLevel;
+          const t1 = lTo / maxLevel;
           if (phase < t0 || phase > t1) continue;
 
           const localT = (phase - t0) / (t1 - t0);
-          const pA = parseKey(item.u);
-          const pB = parseKey(item.v);
+          const segCount = br.points.length - 1;
+          const scaled = localT * segCount;
+          const segIdx = Math.min(segCount - 1, Math.floor(scaled));
+          const segT = scaled - segIdx;
+
+          const pA = parseKey(br.points[segIdx]);
+          const pB = parseKey(br.points[segIdx + 1]);
           const pStart = toPx(pA.x, pA.y);
           const pEnd = toPx(pB.x, pB.y);
-          const dx = pStart.x + (pEnd.x - pStart.x) * localT;
-          const dy = pStart.y + (pEnd.y - pStart.y) * localT;
+          const dx = pStart.x + (pEnd.x - pStart.x) * segT;
+          const dy = pStart.y + (pEnd.y - pStart.y) * segT;
 
-          const comp = state.edges.get(item.key);
+          const comp = state.edges.get(br.keys[segIdx]);
           const pulseColor = (comp && comp.colorOverride) || "#38bdf8";
 
           ctx.save();
@@ -384,7 +456,7 @@
           ctx.fill();
 
           // Floating current pill badge attached to moving pulse
-          const badge = formatPulseBadge(item.mag);
+          const badge = formatPulseBadge(br.mag);
           ctx.shadowBlur = 0;
           ctx.font = "700 10px Inter, system-ui, sans-serif";
           const bw = ctx.measureText(badge).width + 10;

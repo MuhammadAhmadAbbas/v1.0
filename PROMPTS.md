@@ -20,6 +20,7 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Phase 2 | 2.6 AC Oscillating Current Animation | `renderer.js` |
 | Phase 2 | 2.7 Current Division Pulse Simulation & Dynamic Calculation Steps | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
 | Phase 2 | 2.8 Infinite Pan-and-Zoom Schematic Grid | `editor.js`, `renderer.js` |
+| Phase 2 | 2.9 Synchronized Split & Merge Current Pulse Timing | `renderer.js` |
 | Phase 3 | 3.1 Learning Lab Panel (Library, Check My Answer, & MNA Math Inspector) | `index.html`, `style.css`, `editor.js`, `app.js` |
 | Phase 3 | 3.2 Power Table & Interactive Hover Probe | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
 | Phase 3 | 3.3 Clickable 14-Circuit DC & AC Self-Test Suite | `tests.js`, `index.html`, `style.css`, `editor.js`, `app.js` |
@@ -162,6 +163,13 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 - **Prompt:**
   > Remove the fixed 9×6 inBounds(x, y) restriction in editor.js so components, wires, and grounds can be placed at any integer grid coordinate (x, y) (including negative coordinates when panning). Update renderer.js to compute the visible world coordinate range (minGx..maxGx, minGy..maxGy) from state.camera...
 - **Outcome:** Updated `inBounds()` and unbounded wire-drag coordinates in `editor.js`, and updated `renderer.js` to dynamically render grid lines, dots, ground symbols, and node badges across `minGx..maxGx`, `minGy..maxGy`.
+
+### 2.9 Synchronized Split & Merge Current Pulse Timing
+- **Goal:** Ensure divided currents along parallel branches of different segment lengths split and recombine at the exact same instant.
+- **Context / Files:** `renderer.js`
+- **Prompt:**
+  > Update computePulseSchedule and the demoMode pulse renderer in renderer.js so that divided currents along parallel branches always split from a junction and merge at the downstream junction at the exact same time, even when one branch has more wire segments than the other...
+- **Outcome:** Updated `computePulseSchedule` in `renderer.js` to collapse non-branching series chains into branch paths `A → ... → B`, compute longest-path topological levels on the junction DAG, and interpolate pulses smoothly across each branch's shared `[tStart, tEnd]` window.
 
 ---
 
