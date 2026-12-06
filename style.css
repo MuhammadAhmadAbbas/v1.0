@@ -214,9 +214,61 @@ body {
   overflow: hidden;
   padding: 10px;
   display: flex;
+  flex-direction: column;
   justify-content: center;
   align-items: center;
+  gap: 12px;
   background: #0f172a;
+}
+
+.demo-steps-card {
+  width: 100%;
+  max-width: 760px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+
+.demo-steps-card[hidden] {
+  display: none;
+}
+
+.demo-steps-card h2 {
+  margin: 0;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+}
+
+.demo-steps-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.demo-step {
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #0f172a;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+  transition: border-color 0.2s, background 0.2s, color 0.2s;
+}
+
+.demo-step.active {
+  border-color: var(--primary);
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--text);
+}
+
+.demo-step strong {
+  display: block;
+  color: var(--primary);
+  margin-bottom: 2px;
 }
 
 .probe-tooltip {
@@ -400,9 +452,18 @@ kbd {
 
 .tab-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
   margin-bottom: 12px;
+}
+
+#graph-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #0f172a;
 }
 
 .tab-btn {

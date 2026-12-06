@@ -1,6 +1,6 @@
-# DC Circuit Nodal Analyzer — Project Features & Viva Guide
+# DC & AC Circuit Nodal Analyzer — Project Features & Viva Guide
 
-A complete reference covering every feature, module, electrical model, and viva preparation topic for the **DC Circuit Nodal Analyzer** web application.
+A complete reference covering every feature, module, electrical model, and viva preparation topic for the **DC & AC Circuit Nodal Analyzer** web application.
 
 ---
 
@@ -12,11 +12,11 @@ The application is built in plain HTML, CSS, and JavaScript with zero external l
 | :--- | :--- | :--- |
 | `index.html` | Layout & Structure | Top toolbar, component palette, `<canvas id="circuit-canvas">`, Inspector, Results, collapsible Learning Lab, and `#help-modal`. |
 | `style.css` | Dark-Mode Engineering UI | Slate/cyan dark theme (`#0b1120` / `#0f172a`), responsive 3-column grid, toolbar badges, hover tooltip, and modal styles. |
-| `solver.js` | MNA Circuit Solver | `window.CircuitSolver` (`solveCircuit`, `gaussianElimination`) — validates circuits, merges wires, assembles $Ax = z$, and solves for voltages/currents. |
-| `renderer.js` | Canvas Renderer & Animator | `window.CircuitRenderer` (`render`, `exportPNG`, `computeEdgeFlows`) — HiDPI drawing, camera zoom/pan, symbols, glowing current dots, and node badges. |
+| `solver.js` | MNA Circuit Solver | `window.CircuitSolver` (`solveCircuit`, `gaussianEliminationComplex`, `gaussianElimination`) — validates DC/AC circuits, merges wires, assembles complex $Ax = z$, and solves for phasor/DC voltages & currents. |
+| `renderer.js` | Canvas Renderer & Animator | `window.CircuitRenderer` (`render`, `exportPNG`, `computeEdgeFlows`) — HiDPI drawing, camera zoom/pan, symbols, DC/AC current animation, and node badges. |
 | `editor.js` | Interactive Schematic Editor | `window.CircuitEditor` (`createEditor`) — `screenToWorld`/`worldToScreen`, mouse/wheel/keyboard input, orthogonal wire dragging, Undo/Redo, JSON save/load. |
-| `tests.js` | Automated Self-Tests | `window.CircuitTests` (`runAll`) — 10 hand-calculated DC circuit & error validation tests. |
-| `app.js` | Application Controller | Wires UI controls, Inspector, Results & Power Table, Hover Probe, Learning Lab, and keyboard shortcuts (`Space` Run/Stop). |
+| `tests.js` | Automated Self-Tests | `window.CircuitTests` (`runAll`) — 14 hand-calculated DC & AC circuit and error validation tests. |
+| `app.js` | Application Controller | Wires UI controls, Inspector, Results & Power Table, Hover Probe, Learning Lab (including V–I & Waveform Graph), and keyboard shortcuts (`Space` Run/Stop). |
 
 ---
 
@@ -24,19 +24,20 @@ The application is built in plain HTML, CSS, and JavaScript with zero external l
 
 ### A. Modified Nodal Analysis (MNA) Solver (`solver.js`)
 - **Wire Merging (Union-Find):** Collapses all connected `wire` and closed `switch` segments into single electrical nodes using `find` (with path compression) and `union`. Ground-connected nodes are assigned index `0` (`GND`); remaining nodes are indexed `1..N` (`N1..Nn`).
-- **MNA System ($A \cdot x = z$):**
+- **Complex Phasor MNA System ($A \cdot x = z$):**
   - **Conductance block ($G$):** Resistors ($g = 1/R$) and open switches ($g = 10^{-10}\text{ S}$) are stamped with $+g$ on diagonals and $-g$ on off-diagonals.
-  - **Voltage branches ($B, C, E$):** Ideal DC voltage sources and `0 V` ideal ammeters add an extra current unknown $I_k$ and enforce $V(n_+) - V(n_-) = V_s$.
-  - **Current sources ($I$):** Ideal DC current sources stamp $-I_s$ at the leaving node (`n1`) and $+I_s$ at the entering node (`n2`) directly into the RHS vector $z$.
-- **Linear Solver:** `gaussianElimination(A, b)` clones `[A | b]` and solves via Gauss-Jordan elimination with partial pivoting, preserving raw `A`, `z`, `x`, and `unknownLabels` for inspection.
+  - **Voltage branches ($B, C, E$):** Ideal DC/AC voltage sources (`V_s ∠ θ`) and `0 V` ideal ammeters add an extra current unknown $I_k$ and enforce $V(n_+) - V(n_-) = \tilde{V}_s$.
+  - **Current sources ($I$):** Ideal DC/AC current sources (`I_s ∠ θ`) stamp $-\tilde{I}_s$ at the leaving node (`n1`) and $+\tilde{I}_s$ at the entering node (`n2`) directly into the RHS vector $z$.
+- **Linear Solver:** `gaussianEliminationComplex(A, b)` clones `[A | b]` and solves via complex Gauss-Jordan elimination with partial pivoting, preserving raw `A`, `z`, `x`, `A_complex`, `z_complex`, `x_complex`, and `unknownLabels`.
 
 ### B. Pre-Solve Validation & Error Highlighting (`solver.js`, `renderer.js`)
 Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges` and `errorNodes` to highlight offending parts in red:
 1. **Missing Ground:** Requires at least one `Ground` (`0 V`) reference.
-2. **Invalid Component Values:** Rejects resistors with `R <= 0` or non-finite values, and non-finite source values.
-3. **Shorted / Parallel Voltage Branches:** Detects voltage sources or `0 V` ammeters with both terminals on the same node, or two voltage branches connected in parallel across the same node pair.
-4. **Floating / Disconnected Nodes:** Runs BFS from `GND` (`0`) over conducting components to catch disconnected islands, and flags non-ground nodes with degree `1` (dangling open circuits / open-circuited current sources).
-5. **Singularity & `NaN` Guards:** Rejects pivots `< 1e-12` and checks `Number.isFinite` on all outputs.
+2. **Invalid Component Values:** Rejects resistors with `R <= 0` or non-finite values, and non-finite source values/phases.
+3. **Mixed DC/AC & Frequency Mismatch:** Rejects mixing DC (`0 Hz`) with AC sources or mixing multiple AC frequencies in one phasor solve.
+4. **Shorted / Parallel Voltage Branches:** Detects voltage sources or `0 V` ammeters with both terminals on the same node, or two voltage branches connected in parallel across the same node pair.
+5. **Floating / Disconnected Nodes:** Runs BFS from `GND` (`0`) over conducting components to catch disconnected islands, and flags non-ground nodes with degree `1` (dangling open circuits / open-circuited current sources).
+6. **Singularity & `NaN` Guards:** Rejects pivots `< 1e-12` and checks `Number.isFinite` on all outputs.
 
 ### C. Interactive HTML5 Canvas Editor (`editor.js`, `renderer.js`)
 - **HiDPI & Camera Transform:** Uses `window.devicePixelRatio` scaling plus `state.camera` (`zoom`, `panX`, `panY`).
@@ -52,29 +53,32 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
   - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)** with up to 100 JSON state snapshots.
   - **Save JSON**, **Load JSON**, **Export PNG**, and **? Help** modal (`#help-modal`).
 
-### D. Placeable Components (8 Total)
+### D. Placeable Components (10 Total)
 | Component | Symbol | Electrical Model |
 | :--- | :--- | :--- |
 | **Wire** | Solid line | `0 Ω` ideal short; merged by Union-Find. |
 | **Ground** | 3-bar earth | Reference node `0` (`0 V`). |
 | **Resistor** | Amber zig-zag | Conductance `g = 1 / R`. |
 | **DC Voltage Source** | Long `+` / short `−` plates | MNA voltage constraint `V(n+) - V(n-) = Vs`. |
+| **AC Voltage Source** | Circle with sine wave (`+` / `−`) | Complex phasor `Vs ∠ θ` at frequency `f` (Hz). |
 | **DC Current Source** | Circle with arrow (`−` → `+`) | Stamped into RHS `z` (`-Is` leaving, `+Is` entering). |
+| **AC Current Source** | Circle with sine wave + arrow | Complex phasor `Is ∠ θ` stamped into RHS `z`. |
 | **Switch** | Lever contact (Closed / Open) | Closed = `0 Ω` short; Open = `1e10 Ω` air-gap. |
 | **Ideal Ammeter** | Circle `A` (`+` / `−`) | Modeled as `0 V` source in MNA; reads exact signed `x[N + k]`. |
 | **Ideal Voltmeter** | Circle `V` (`+` / `−`) | `∞ Ω` open circuit (draws `0 A`); reads `V(+) - V(-)`, or `---` if floating. |
 
 ### E. Real-Time Animation, Power Table & Hover Probe
-- **Logarithmic Current Animation:** `computeEdgeFlows` propagates KCL currents across all wire trees via post-order DFS. A `requestAnimationFrame` loop animates glowing dots from `+` to `−` with speed and radius scaled logarithmically (`Math.log10(|I| * 1e6)`) so both `mA` and `A` are clearly visible.
+- **Logarithmic DC & Oscillating AC Animation:** `computeEdgeFlows` propagates complex KCL currents `{ re, im }` across all wire trees via post-order DFS. For DC circuits, `requestAnimationFrame` animates glowing dots unidirectionally (`+` to `−`) with speed/size scaled logarithmically (`Math.log10(|I| * 1e6)`). For AC circuits, dots oscillate sinusoidally back and forth with phase `atan2(im, re)`.
 - **Live Switch Toggling:** Clicking any **Switch** while the simulation is running toggles it open/closed and immediately re-solves without stopping the animation.
-- **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and power (`µW`/`mW`/`W` via $P = V \cdot I$), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
+- **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and average real power ($P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `µW`/`mW`/`W`), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
 - **Hover Probe (`handleHoverProbe`):** Hovering over any solved node, wire, or component displays a floating multimeter tooltip (`#probe-tooltip`) with exact node voltage and branch current.
 
 ### F. Learning Lab & Self-Test Suite
-- **Course Circuit Library:** 8 prebuilt circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series).
+- **Course Circuit Library:** 11 prebuilt DC & AC circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series, AC Voltage Divider, AC Current Parallel, Out-of-Phase AC Sources).
 - **Check My Answer Mode:** Verifies user-calculated node voltages or resistor currents within `1%` tolerance (`✅ Correct` / `❌ Try Again`).
-- **Show Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
-- **Self-Test Suite (`tests.js`):** 10 hand-calculated DC circuits & error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`.
+- **Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
+- **V–I & Waveform Graph Tab (`renderGraph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC 2-cycle time-domain $v(t)$ & $i(t)$ waveforms and $V$–$I$ Lissajous curves.
+- **Self-Test Suite (`tests.js`):** 14 hand-calculated DC & AC circuits and error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`.
 
 ---
 
@@ -123,4 +127,10 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
    > `editor.js` stores immutable JSON snapshots of `{ edges, grounds, nextId }` in a `history` array (up to 100 entries) with a `historyIndex` pointer, allowing instant `Ctrl+Z` / `Ctrl+Y` restoration.
 
 10. **How do you verify that your solver is mathematically accurate?**
-    > Two ways: (1) the **Power Analysis Table** checks `Total Power Supplied` vs. `Total Power Dissipated` (`0.00%` error), and (2) `tests.js` runs 10 hand-calculated benchmark circuits (series, divider, parallel, mixed, balanced/unbalanced Wheatstone bridges, superposition, switches, and error cases) comparing simulated values against exact analytical answers within `1e-6`.
+    > Two ways: (1) the **Power Analysis Table** checks `Total Power Supplied` vs. `Total Power Dissipated` (`0.00%` error), and (2) `tests.js` runs 14 hand-calculated DC and AC benchmark circuits (including out-of-phase `0°`/`90°` AC sources and error cases) comparing simulated values against exact analytical answers within `1e-6`.
+
+11. **How does the solver handle AC sources with different phase angles (e.g., `0°` and `90°`)?**
+    > Each AC source is converted from polar (`mag ∠ phase°`) to rectangular complex form `re + j·im` via `fromPolar`, and `gaussianEliminationComplex` solves $Ax = z$ in complex arithmetic so magnitudes and phase shifts (`atan2(im, re)`) are exact.
+
+12. **How does the V–I & Waveform Graph work for DC vs. AC circuits?**
+    > For DC circuits, `renderGraph` plots the linear $V$–$I$ characteristic ($I = V/R$ or source load line) and highlights the operating point $(V_{\text{op}}, I_{\text{op}})$. For AC circuits, it plots 2 cycles of $v(t) = \sqrt{2}V_{\text{rms}}\sin(2\pi f t + \theta_V)$ and $i(t) = \sqrt{2}I_{\text{rms}}\sin(2\pi f t + \theta_I)$, or switches to a $v(t)$ vs. $i(t)$ Lissajous curve.

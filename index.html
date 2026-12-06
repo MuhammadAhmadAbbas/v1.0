@@ -27,10 +27,12 @@
       <button id="btn-export-png" class="btn" type="button">Export PNG</button>
       <span class="divider"></span>
       <button id="btn-tests" class="btn" type="button">Run Self-Tests</button>
+      <button id="btn-current-demo" class="btn" type="button">Current Division Demo</button>
       <button id="btn-example" class="btn" type="button">Load Series Example</button>
       <button id="btn-clear" class="btn" type="button">Clear</button>
       <button id="btn-learning-toggle" class="btn" type="button">Learning Lab ▾</button>
       <button id="btn-help" class="btn" type="button" title="Keyboard Shortcuts">? Help</button>
+      <button id="btn-pulse-mode" class="btn" type="button" title="Toggle Pulse &amp; Badge Flow Mode">Pulse Flow</button>
       <button id="btn-run" class="btn btn-primary" type="button">Run</button>
     </div>
   </header>
@@ -44,7 +46,9 @@
         <button class="tool-btn" data-tool="wire" type="button">Wire (Drag / Click)</button>
         <button class="tool-btn" data-tool="resistor" type="button">Resistor (Ω)</button>
         <button class="tool-btn" data-tool="source" type="button">DC Voltage Source (V)</button>
+        <button class="tool-btn" data-tool="ac_source" type="button">AC Voltage Source (~V)</button>
         <button class="tool-btn" data-tool="current_source" type="button">DC Current Source (A)</button>
+        <button class="tool-btn" data-tool="ac_current_source" type="button">AC Current Source (~A)</button>
         <button class="tool-btn" data-tool="ammeter" type="button">Ammeter (A)</button>
         <button class="tool-btn" data-tool="voltmeter" type="button">Voltmeter (V)</button>
         <button class="tool-btn" data-tool="switch" type="button">Switch (Open/Closed)</button>
@@ -72,6 +76,17 @@
     <section class="canvas-panel">
       <canvas id="circuit-canvas" width="760" height="520" aria-label="Circuit schematic canvas"></canvas>
       <div id="probe-tooltip" class="probe-tooltip" hidden></div>
+      <div id="demo-steps-card" class="demo-steps-card" hidden>
+        <div class="card-header-row">
+          <h2 id="demo-steps-title">Calculation Steps</h2>
+          <div class="inline-row">
+            <button id="btn-demo-play" class="btn" type="button">Pause</button>
+            <button id="btn-demo-replay" class="btn" type="button">Replay</button>
+            <button id="btn-demo-close" class="btn-icon" type="button" title="Close">×</button>
+          </div>
+        </div>
+        <div id="demo-steps-body" class="demo-steps-list"></div>
+      </div>
     </section>
 
     <aside class="sidebar">
@@ -98,7 +113,8 @@
         <div id="learning-body">
           <div class="tab-bar" role="tablist">
             <button class="tab-btn active" data-tab="library" type="button">Library &amp; Quiz</button>
-            <button class="tab-btn" data-tab="math" type="button">Show Solver Math</button>
+            <button class="tab-btn" data-tab="math" type="button">Solver Math</button>
+            <button class="tab-btn" data-tab="graph" type="button">V–I &amp; Graph</button>
           </div>
 
           <!-- Tab 1: Course Circuit Library + Check My Answer -->
@@ -142,6 +158,25 @@
           <div id="tab-math" class="tab-pane">
             <div id="math-content" class="muted">
               Run a circuit to inspect the live MNA matrix equation <code>A · x = z</code> and step-by-step solution.
+            </div>
+          </div>
+
+          <!-- Tab 3: V-I & Waveform Graph -->
+          <div id="tab-graph" class="tab-pane">
+            <div class="field">
+              <label for="graph-branch-select">Component / Branch</label>
+              <select id="graph-branch-select"></select>
+            </div>
+            <div id="graph-ac-mode-row" class="field" hidden>
+              <label for="graph-ac-mode">AC Plot Mode</label>
+              <select id="graph-ac-mode">
+                <option value="time">Time-Domain v(t) &amp; i(t)</option>
+                <option value="vi">V–I / Lissajous Curve</option>
+              </select>
+            </div>
+            <canvas id="graph-canvas" width="280" height="210" aria-label="V-I and Waveform Graph"></canvas>
+            <div id="graph-readout" class="muted" style="margin-top:8px;">
+              Run a circuit to plot V–I characteristics or AC waveforms.
             </div>
           </div>
         </div>

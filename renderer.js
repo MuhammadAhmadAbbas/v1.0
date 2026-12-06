@@ -17,7 +17,9 @@
     wire: "#cbd5e1",
     resistor: "#f59e0b",
     source: "#38bdf8",
+    acSource: "#fb7185",
     currentSource: "#a78bfa",
+    acCurrentSource: "#c084fc",
     ammeter: "#34d399",
     voltmeter: "#60a5fa",
     switchClosed: "#34d399",
@@ -34,6 +36,69 @@
   };
 
   let rafId = null;
+
+  /**
+   * Build BFS hop depths from source '+' terminals along directed current edges
+   * so glowing pulses split at parallel junctions and recombine downstream.
+   */
+  function computePulseSchedule(edges, edgeFlows) {
+    const directed = [];
+    const outAdj = new Map();
+    const roots = new Set();
+
+    for (const [key, flow] of edgeFlows.entries()) {
+      const mag = Math.abs(flow.current);
+      if (mag < 1e-6) continue;
+      const u = flow.current >= 0 ? flow.n1 : flow.n2;
+      const v = flow.current >= 0 ? flow.n2 : flow.n1;
+      const comp = edges.get(key);
+      if (comp && (comp.type === "source" || comp.type === "current_source")) {
+        // Inside voltage/current source, flow goes '-' -> '+'; external circuit starts at '+' (v)
+        roots.add(v);
+        continue;
+      }
+      const item = { key, u, v, mag };
+      directed.push(item);
+      if (!outAdj.has(u)) outAdj.set(u, []);
+      outAdj.get(u).push(item);
+    }
+
+    if (roots.size === 0 && directed.length > 0) {
+      roots.add(directed[0].u);
+    }
+
+    const depth = new Map();
+    const queue = [];
+    for (const r of roots) {
+      depth.set(r, 0);
+      queue.push(r);
+    }
+
+    while (queue.length > 0) {
+      const u = queue.shift();
+      const du = depth.get(u);
+      for (const edge of outAdj.get(u) || []) {
+        if (!depth.has(edge.v)) {
+          depth.set(edge.v, du + 1);
+          queue.push(edge.v);
+        }
+      }
+    }
+
+    let maxDepth = 1;
+    for (const d of depth.values()) {
+      if (d > maxDepth) maxDepth = d;
+    }
+
+    return { directed, depth, maxDepth };
+  }
+
+  function formatPulseBadge(amps) {
+    const abs = Math.abs(amps);
+    if (abs < 1e-3) return `${(abs * 1e6).toFixed(0)}µA`;
+    if (abs < 1) return `${(abs * 1e3).toFixed(1)}mA`;
+    return `${abs.toFixed(1)}A`;
+  }
 
   function setupHiDPI(canvas, logicalWidth, logicalHeight) {
     const dpr = global.devicePixelRatio || 1;
@@ -67,8 +132,9 @@
   }
 
   /**
-   * Compute signed current flow (from n1 -> n2) for EVERY edge in the schematic,
+   * Compute current flow (from n1 -> n2) for EVERY edge in the schematic,
    * including wires and closed switches via post-order DFS KCL propagation.
+   * Uses complex phasor { re, im } so both DC and AC circuits propagate accurately.
    */
   function computeEdgeFlows(edges, solution) {
     const flows = new Map();
@@ -76,39 +142,54 @@
 
     const branchByLabel = new Map();
     for (const b of solution.branchCurrents) {
-      branchByLabel.set(b.label, b.current);
+      branchByLabel.set(b.label, {
+        re: b.re !== undefined ? b.re : b.current,
+        im: b.im || 0,
+      });
     }
 
     const isShort = (c) => c.type === "wire" || (c.type === "switch" && c.closed !== false);
 
-    // Net external current entering each grid dot from non-wire components
     const netInjection = new Map();
-    const addInj = (key, val) => netInjection.set(key, (netInjection.get(key) || 0) + val);
+    const addInj = (key, re, im) => {
+      const prev = netInjection.get(key) || { re: 0, im: 0 };
+      netInjection.set(key, { re: prev.re + re, im: prev.im + im });
+    };
+
+    const toScalar = (ph) => (solution.isAC ? Math.hypot(ph.re, ph.im) : ph.re);
 
     for (const [key, comp] of edges.entries()) {
       if (isShort(comp) || comp.type === "voltmeter") {
         if (comp.type === "voltmeter") {
-          flows.set(key, { n1: comp.n1, n2: comp.n2, current: 0 });
+          flows.set(key, { n1: comp.n1, n2: comp.n2, current: 0, re: 0, im: 0 });
         }
         continue;
       }
 
-      const cur = branchByLabel.get(comp.label) || 0;
-      if (comp.type === "source") {
-        // branchCurrents stores conventional current delivered out of '+' (n1)
-        // Inside source, current flows n2 (-) -> n1 (+): leaves n2, enters n1
-        flows.set(key, { n1: comp.n2, n2: comp.n1, current: cur });
-        addInj(comp.n2, -cur);
-        addInj(comp.n1, +cur);
+      const ph = branchByLabel.get(comp.label) || { re: 0, im: 0 };
+      if (comp.type === "source" || comp.type === "ac_source") {
+        flows.set(key, {
+          n1: comp.n2,
+          n2: comp.n1,
+          current: toScalar(ph),
+          re: ph.re,
+          im: ph.im,
+        });
+        addInj(comp.n2, -ph.re, -ph.im);
+        addInj(comp.n1, +ph.re, +ph.im);
       } else {
-        // Resistor, open switch, current_source (- -> +), or ammeter (+ -> -): current flows n1 -> n2
-        flows.set(key, { n1: comp.n1, n2: comp.n2, current: cur });
-        addInj(comp.n1, -cur);
-        addInj(comp.n2, +cur);
+        flows.set(key, {
+          n1: comp.n1,
+          n2: comp.n2,
+          current: toScalar(ph),
+          re: ph.re,
+          im: ph.im,
+        });
+        addInj(comp.n1, -ph.re, -ph.im);
+        addInj(comp.n2, +ph.re, +ph.im);
       }
     }
 
-    // Build adjacency of wire / closed-switch segments to propagate KCL flows
     const adj = new Map();
     for (const [key, comp] of edges.entries()) {
       if (!isShort(comp)) continue;
@@ -124,17 +205,27 @@
 
       const dfs = (u, parentKey, parentEdgeKey) => {
         visited.add(u);
-        let sum = netInjection.get(u) || 0;
+        const inj = netInjection.get(u) || { re: 0, im: 0 };
+        let sumRe = inj.re;
+        let sumIm = inj.im;
         for (const edge of adj.get(u) || []) {
           if (!visited.has(edge.neighbor)) {
-            sum += dfs(edge.neighbor, u, edge.key);
+            const child = dfs(edge.neighbor, u, edge.key);
+            sumRe += child.re;
+            sumIm += child.im;
           }
         }
         if (parentKey !== null) {
-          // Current `sum` flows from u -> parentKey along parentEdgeKey
-          flows.set(parentEdgeKey, { n1: u, n2: parentKey, current: sum });
+          const ph = { re: sumRe, im: sumIm };
+          flows.set(parentEdgeKey, {
+            n1: u,
+            n2: parentKey,
+            current: toScalar(ph),
+            re: sumRe,
+            im: sumIm,
+          });
         }
-        return sum;
+        return { re: sumRe, im: sumIm };
       };
 
       dfs(startNode, null, null);
@@ -244,45 +335,126 @@
       drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading);
     }
 
-    // 5. Animated glowing current dots along all wires and components
+    // 5. Animated glowing current dots (or splitting/recombining pulse badges in Demo mode)
     if (edgeFlows) {
-      for (const flow of edgeFlows.values()) {
+      const isAC = Boolean(state.lastSolution && state.lastSolution.isAC);
+      const omegaVisual = 2 * Math.PI * 0.85;
+
+      if (state.demoMode && !isAC) {
+        const { directed, depth, maxDepth } = computePulseSchedule(state.edges, edgeFlows);
+        const phase = state.demoPaused
+          ? state.demoFrozenPhase || 0
+          : ((timestampSec * 0.16) % 1);
+        state.demoCurrentPhase = phase;
+
+        for (const item of directed) {
+          const dU = depth.get(item.u);
+          if (dU === undefined) continue;
+          const t0 = dU / maxDepth;
+          const t1 = (dU + 1) / maxDepth;
+          if (phase < t0 || phase > t1) continue;
+
+          const localT = (phase - t0) / (t1 - t0);
+          const pA = parseKey(item.u);
+          const pB = parseKey(item.v);
+          const pStart = toPx(pA.x, pA.y);
+          const pEnd = toPx(pB.x, pB.y);
+          const dx = pStart.x + (pEnd.x - pStart.x) * localT;
+          const dy = pStart.y + (pEnd.y - pStart.y) * localT;
+
+          const comp = state.edges.get(item.key);
+          const pulseColor = (comp && comp.colorOverride) || "#38bdf8";
+
+          ctx.save();
+          ctx.shadowColor = pulseColor;
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(dx, dy, 5.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Floating current pill badge attached to moving pulse
+          const badge = formatPulseBadge(item.mag);
+          ctx.shadowBlur = 0;
+          ctx.font = "700 10px Inter, system-ui, sans-serif";
+          const bw = ctx.measureText(badge).width + 10;
+          const bh = 16;
+          const bx = dx + 8;
+          const by = dy - 18;
+          ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+          ctx.strokeStyle = pulseColor;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, bw, bh, 4);
+          else ctx.rect(bx, by, bw, bh);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#f8fafc";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(badge, bx + 5, by + bh / 2);
+          ctx.restore();
+        }
+      } else {
+        for (const flow of edgeFlows.values()) {
         const mag = Math.abs(flow.current);
         if (mag < 1e-9) continue;
 
-        const fromPt = parseKey(flow.current >= 0 ? flow.n1 : flow.n2);
-        const toPt = parseKey(flow.current >= 0 ? flow.n2 : flow.n1);
-        const pStart = toPx(fromPt.x, fromPt.y);
-        const pEnd = toPx(toPt.x, toPt.y);
-
-        // Logarithmic scaling so both mA (1e-3 A) and A (1+ A) are clearly visible
         const logMag = Math.max(0, Math.log10(mag * 1e6));
-        const speed = 0.25 + 0.26 * logMag; // cells per second
-        const radius = Math.min(5.2, 2.0 + 0.42 * logMag);
+        const baseRadius = Math.min(5.2, 2.0 + 0.42 * logMag);
         const dotCount = 2;
 
         ctx.save();
-        ctx.shadowColor = COLORS.dotGlow;
+        ctx.shadowColor = isAC ? "#c084fc" : COLORS.dotGlow;
         ctx.shadowBlur = 10;
-        ctx.fillStyle = COLORS.dotCore;
+        ctx.fillStyle = isAC ? "#f3e8ff" : COLORS.dotCore;
 
-        for (let i = 0; i < dotCount; i++) {
-          const t = (timestampSec * speed + i / dotCount) % 1;
-          const dx = pStart.x + (pEnd.x - pStart.x) * t;
-          const dy = pStart.y + (pEnd.y - pStart.y) * t;
-          ctx.beginPath();
-          ctx.arc(dx, dy, radius, 0, Math.PI * 2);
-          ctx.fill();
+        if (isAC) {
+          const pA = parseKey(flow.n1);
+          const pB = parseKey(flow.n2);
+          const pStart = toPx(pA.x, pA.y);
+          const pEnd = toPx(pB.x, pB.y);
+          const phaseRad = Math.atan2(flow.im || 0, flow.re || 0);
+          const osc = Math.sin(timestampSec * omegaVisual + phaseRad);
+          const ampFrac = Math.min(0.2, 0.06 + 0.02 * logMag);
+          const rNow = baseRadius * (0.65 + 0.35 * Math.abs(osc));
+
+          for (let i = 0; i < dotCount; i++) {
+            const center = (i + 0.5) / dotCount;
+            const t = Math.max(0.05, Math.min(0.95, center + ampFrac * osc));
+            const dx = pStart.x + (pEnd.x - pStart.x) * t;
+            const dy = pStart.y + (pEnd.y - pStart.y) * t;
+            ctx.beginPath();
+            ctx.arc(dx, dy, rNow, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else {
+          const fromPt = parseKey(flow.current >= 0 ? flow.n1 : flow.n2);
+          const toPt = parseKey(flow.current >= 0 ? flow.n2 : flow.n1);
+          const pStart = toPx(fromPt.x, fromPt.y);
+          const pEnd = toPx(toPt.x, toPt.y);
+          const speed = 0.25 + 0.26 * logMag; // cells per second
+
+          for (let i = 0; i < dotCount; i++) {
+            const t = (timestampSec * speed + i / dotCount) % 1;
+            const dx = pStart.x + (pEnd.x - pStart.x) * t;
+            const dy = pStart.y + (pEnd.y - pStart.y) * t;
+            ctx.beginPath();
+            ctx.arc(dx, dy, baseRadius, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.restore();
+        }
       }
     }
 
     // 6. Grid dots, ground symbols, and live node voltage badges
-    const voltageByName = new Map();
+    const nodeVoltageInfo = new Map();
     if (state.lastSolution) {
       for (const nv of state.lastSolution.nodeVoltages) {
-        voltageByName.set(nv.name, nv.voltage);
+        nodeVoltageInfo.set(nv.name, nv);
       }
     }
 
@@ -320,8 +492,13 @@
 
         if (state.lastSolution && state.lastSolution.nodeMap.has(key)) {
           const nodeName = state.lastSolution.nodeMap.get(key);
-          const v = voltageByName.get(nodeName);
-          const badgeText = v !== undefined ? `${nodeName}: ${formatVoltage(v)}` : nodeName;
+          const nv = nodeVoltageInfo.get(nodeName);
+          let badgeText = nodeName;
+          if (nv) {
+            badgeText = state.lastSolution.isAC
+              ? `${nodeName}: ${nv.mag.toFixed(2)}V ∠${nv.phaseDeg.toFixed(0)}°`
+              : `${nodeName}: ${formatVoltage(nv.voltage)}`;
+          }
           drawNodeBadge(ctx, p.x + 8, p.y - 10, badgeText);
         }
       }
@@ -373,12 +550,15 @@
     let strokeColor = COLORS.wire;
     if (comp.type === "resistor") strokeColor = COLORS.resistor;
     else if (comp.type === "source") strokeColor = COLORS.source;
+    else if (comp.type === "ac_source") strokeColor = COLORS.acSource;
     else if (comp.type === "current_source") strokeColor = COLORS.currentSource;
+    else if (comp.type === "ac_current_source") strokeColor = COLORS.acCurrentSource;
     else if (comp.type === "ammeter") strokeColor = COLORS.ammeter;
     else if (comp.type === "voltmeter") strokeColor = COLORS.voltmeter;
     else if (comp.type === "switch") {
       strokeColor = comp.closed !== false ? COLORS.switchClosed : COLORS.switchOpen;
     }
+    if (comp.colorOverride) strokeColor = comp.colorOverride;
 
     if (isError) strokeColor = COLORS.error;
 
@@ -627,6 +807,75 @@
       drawLabel(
         ctx,
         readingText,
+        mx,
+        my,
+        horizontal,
+        isError ? COLORS.error : COLORS.label,
+        true
+      );
+    } else if (comp.type === "ac_source" || comp.type === "ac_current_source") {
+      const r = 14;
+      const s1 = pt(-len / 2);
+      const e1 = pt(-r);
+      const s2 = pt(r);
+      const e2 = pt(len / 2);
+
+      ctx.beginPath();
+      ctx.moveTo(s1.x, s1.y);
+      ctx.lineTo(e1.x, e1.y);
+      ctx.moveTo(s2.x, s2.y);
+      ctx.lineTo(e2.x, e2.y);
+      ctx.stroke();
+
+      ctx.fillStyle = COLORS.bg;
+      ctx.beginPath();
+      ctx.arc(mx, my, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Draw sine wave inside circle (screen-aligned for readability)
+      ctx.save();
+      ctx.beginPath();
+      const waveY = comp.type === "ac_current_source" ? my + 4 : my;
+      ctx.moveTo(mx - 8, waveY);
+      ctx.bezierCurveTo(mx - 4, waveY - 7, mx - 1, waveY - 7, mx, waveY);
+      ctx.bezierCurveTo(mx + 1, waveY + 7, mx + 4, waveY + 7, mx + 8, waveY);
+      ctx.stroke();
+
+      // For AC current source, add direction arrow above sine wave (n1 -> n2)
+      if (comp.type === "ac_current_source") {
+        const aTail = pt(-7, -5);
+        const aHead = pt(7, -5);
+        const w1 = pt(2, -9);
+        const w2 = pt(2, -1);
+        ctx.beginPath();
+        ctx.moveTo(aTail.x, aTail.y);
+        ctx.lineTo(aHead.x, aHead.y);
+        ctx.moveTo(w1.x, w1.y);
+        ctx.lineTo(aHead.x, aHead.y);
+        ctx.lineTo(w2.x, w2.y);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Polarity markers
+      ctx.shadowBlur = 0;
+      ctx.font = "bold 12px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const p1Pos = pt(-20, -14);
+      const p2Pos = pt(20, -14);
+      const isVolt = comp.type === "ac_source";
+      ctx.fillStyle = isError ? COLORS.error : isVolt ? "#34d399" : "#f87171";
+      ctx.fillText(isVolt ? "+" : "−", p1Pos.x, p1Pos.y);
+      ctx.fillStyle = isError ? COLORS.error : isVolt ? "#f87171" : "#34d399";
+      ctx.fillText(isVolt ? "−" : "+", p2Pos.x, p2Pos.y);
+
+      const phaseStr = `∠${comp.phase || 0}°`;
+      const valStr = isVolt ? `${comp.value}V ${phaseStr}` : `${formatCurrent(comp.value)} ${phaseStr}`;
+      drawLabel(
+        ctx,
+        `${comp.label} (${valStr})${currentTag}`,
         mx,
         my,
         horizontal,

@@ -11,13 +11,18 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Phase 1 | 1.1 Initial Single-Page Grid & Nodal Analysis Prototype | `index.html`, `style.css`, `app.js` |
 | Phase 1 | 1.2 Modularize App & Complete MNA Solver | `index.html`, `style.css`, `solver.js`, `app.js` |
 | Phase 1 | 1.3 Circuit Validation & UI Error Highlighting | `solver.js`, `app.js`, `style.css` |
+| Phase 1 | 1.4 Complex Phasor MNA Solver for AC Voltage & Current Sources | `solver.js` |
 | Phase 2 | 2.1 Interactive HTML5 Canvas Schematic Editor & Dark-Mode Theme | `editor.js`, `renderer.js`, `solver.js`, `app.js`, `index.html`, `style.css` |
 | Phase 2 | 2.2 Zoom In, Zoom Out & Pan Canvas Support | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
 | Phase 2 | 2.3 Ideal DC Current Source, Ammeter & Voltmeter | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
 | Phase 2 | 2.4 Real-Time Simulation Animation & Live Switch Toggling | `renderer.js`, `editor.js`, `app.js` |
+| Phase 2 | 2.5 AC Voltage & Current Source Palette, IEC Symbols & Phasor Results | `index.html`, `renderer.js`, `editor.js`, `app.js` |
+| Phase 2 | 2.6 AC Oscillating Current Animation | `renderer.js` |
 | Phase 3 | 3.1 Learning Lab Panel (Library, Check My Answer, & MNA Math Inspector) | `index.html`, `style.css`, `editor.js`, `app.js` |
 | Phase 3 | 3.2 Power Table & Interactive Hover Probe | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
-| Phase 3 | 3.3 Self-Test Suite (10 DC Test Circuits) | `tests.js`, `index.html`, `app.js` |
+| Phase 3 | 3.3 Self-Test Suite (14 DC & AC Test Circuits) | `tests.js`, `index.html`, `app.js` |
+| Phase 3 | 3.4 Prebuilt AC Example Circuits in Course Library | `editor.js`, `app.js` |
+| Phase 3 | 3.5 V–I & Waveform Graph Tab (DC V–I & AC Time-Domain / Lissajous) | `index.html`, `style.css`, `app.js` |
 | Phase 4 | 4.1 UI Polish, Help Modal & Edge-Case Review | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
 | Phase 4 | 4.2 Viva & Teacher Presentation Guides | `solver.js`, `index.html`, `style.css`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
 
@@ -54,6 +59,13 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > Shorted voltage source (a voltage source connected directly across itself/ground, or two unequal voltage sources connected in parallel).
   > Zero-ohm or negative resistor values. Do not crash or output NaN/Infinity on invalid circuits.
 - **Outcome:** Added pre-solve validation in `solver.js` (missing ground, invalid/non-positive resistors, self-shorted and parallel voltage sources, BFS + degree checks for floating/disconnected nodes, and finite-value guards) returning `errorEdges` and `errorNodes` for red UI highlighting.
+
+### 1.4 Complex Phasor MNA Solver for AC Voltage & Current Sources
+- **Goal:** Extend `solver.js` to solve single-frequency AC circuits with both AC voltage and AC current sources using complex phasor MNA.
+- **Context / Files:** `solver.js`
+- **Prompt:**
+  > now i want to add an ac source option as well so give me prompts regardind it to execute it properly and also update teh solver so that accurate calculations are done regarding the ac source remember both current and voltage source
+- **Outcome:** Upgraded `solver.js` with complex arithmetic (`cAdd`, `cSub`, `cMul`, `cDiv`, `fromPolar`) and `gaussianEliminationComplex`, adding `ac_source` and `ac_current_source` stamping, mixed DC/AC and multi-frequency validation, and `mag ∠ phaseDeg` outputs while preserving full DC compatibility.
 
 ---
 
@@ -121,6 +133,20 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > Allow clicking any Switch while the simulation is running to toggle it open/closed and immediately re-solve and update the animation without stopping.
 - **Outcome:** Added `computeEdgeFlows` (post-order DFS KCL propagation across wires) and a `requestAnimationFrame` loop in `renderer.js` with logarithmically scaled glowing current dots, live node voltage badges, and branch current labels; added `onLiveSwitchToggle` in `editor.js` and `app.js` to re-solve and update the animation live.
 
+### 2.5 AC Voltage & Current Source Palette, IEC Symbols & Phasor Results
+- **Goal:** Add AC voltage and AC current source tools, IEC sine-wave symbols, RMS/Hz/Phase Inspector inputs, and phasor results display.
+- **Context / Files:** `index.html`, `renderer.js`, `editor.js`, `app.js`
+- **Prompt:**
+  > Update index.html, renderer.js, editor.js, and app.js to add AC Voltage Source (ac_source) and AC Current Source (ac_current_source) tools to the palette. Draw IEC sine-wave circle symbols (with +/− for AC voltage and a sine/arrow for AC current), allow editing Amplitude/RMS, Frequency (Hz), and Phase (°) in the Inspector, and display magnitude ∠ phase° in the Simulation Results and Power Analysis tables when result.isAC is true.
+- **Outcome:** Added `ac_source` and `ac_current_source` tools in `index.html`, IEC sine-wave symbols and complex `computeEdgeFlows` in `renderer.js`, `updateSelectedProps` and `R`-flip in `editor.js`, and RMS/Hz/Phase Inspector fields, `mag ∠ phase°` tables, and real power $P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `app.js`.
+
+### 2.6 AC Oscillating Current Animation
+- **Goal:** Animate alternating current sinusoidally in `renderer.js` when solving AC circuits.
+- **Context / Files:** `renderer.js`
+- **Prompt:**
+  > Update renderer.js so AC circuits animate oscillating current dots (or phasor direction) cleanly, and add 3 AC test cases to tests.js (AC voltage divider, AC current source with parallel resistors, and two out-of-phase AC voltage sources at 0° and 90°) plus an error test for mixing DC and AC sources.
+- **Outcome:** Updated `renderer.js` so `isAC` circuits animate back-and-forth sinusoidal dot oscillation (`Math.sin(timestampSec * omegaVisual + phaseRad)`) reflecting phase differences while DC circuits retain unidirectional flow.
+
 ---
 
 ## Phase 3: Learning Features, Power Analysis & Automated Testing
@@ -146,23 +172,29 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > An interactive Hover Probe: hovering the mouse over any wire or node displays a floating multimeter tooltip with its exact node voltage (relative to Ground) and branch current.
 - **Outcome:** Exported `computeEdgeFlows` from `renderer.js`, added `buildPowerAnalysis` in `app.js` to display per-component `ΔV`, `I`, `P`, and `Total Supplied vs. Total Dissipated` (`0.00%` error), and wired `onHoverProbe` in `editor.js` + `#probe-tooltip` in `index.html`/`style.css`/`app.js`.
 
-### 3.3 Self-Test Suite (10 DC Test Circuits)
-- **Goal:** Create an automated self-test suite with 10 hand-calculated DC circuits and error cases runnable from the UI or console.
+### 3.3 Self-Test Suite (14 DC & AC Test Circuits)
+- **Goal:** Create an automated self-test suite with hand-calculated DC and AC circuits and error cases runnable from the UI or console.
 - **Context / Files:** `tests.js`, `index.html`, `app.js`
 - **Prompt:**
-  > Create a tests.js file (runnable from a "Run Self-Tests" button in the browser console or UI) containing 10 DC test circuits with known hand-calculated expected values:
-  >
-  > 12 V + two 1 kΩ resistors in series (6 mA)
-  > Voltage divider (10 V, 2 kΩ + 3 kΩ → 6 V)
-  > Parallel resistors (12 V across 3 Ω and 6 Ω → 4 A, 2 A, 6 A total)
-  > Mixed series-parallel network
-  > Balanced Wheatstone bridge (0 A across bridge resistor)
-  > Unbalanced Wheatstone bridge
-  > Two voltage sources in the same circuit (superposition case)
-  > Circuit with an open switch (0 A) vs closed switch
-  > Error test: missing ground
-  > Error test: shorted voltage source Print PASS/FAIL for each with expected vs simulated values.
-- **Outcome:** Created `tests.js` (`window.CircuitTests.runAll()`) with all 10 verified test cases and wired the **Run Self-Tests** button in `index.html` and `app.js` to print PASS/FAIL with expected vs. simulated values in both the console and Results panel.
+  > Create a tests.js file (runnable from a "Run Self-Tests" button in the browser console or UI) containing 10 DC test circuits with known hand-calculated expected values... + add 3 AC test cases to tests.js (AC voltage divider, AC current source with parallel resistors, and two out-of-phase AC voltage sources at 0° and 90°) plus an error test for mixing DC and AC sources.
+- **Outcome:** Created `tests.js` (`window.CircuitTests.runAll()`) with 10 DC test cases (Tests 1–10) and 4 AC test cases (Tests 11–14: AC divider, AC current parallel, `0°`/`90°` out-of-phase AC sources, and mixed DC/AC error), wired to **Run Self-Tests**.
+
+### 3.4 Prebuilt AC Example Circuits in Course Library
+- **Goal:** Add 3 prebuilt AC circuits to the Course Circuit Library with automatic simulation on load.
+- **Context / Files:** `editor.js`, `app.js`
+- **Prompt:**
+  > Update COURSE_LIBRARY in app.js (and loadCircuitSpec in editor.js if needed to support freq and phase) to add three prebuilt AC example circuits:
+  > AC Voltage Divider (10 V ∠ 0°, 50 Hz, 2 kΩ + 3 kΩ) — demonstrates 6.00 V ∠ 0° at the midpoint.
+  > AC Current Source Parallel Network (2 A ∠ 0°, 50 Hz across 3 Ω || 6 Ω) — demonstrates AC current division (1.333 A and 0.667 A).
+  > Two Out-of-Phase AC Sources (10 V ∠ 0° and 10 V ∠ 90°, 50 Hz with resistors) — demonstrates complex phasor addition (∠ 45° phase shift). Make sure loading any AC example from the dropdown automatically runs the simulation and displays the phasor voltages and currents.
+- **Outcome:** Updated `loadCircuitSpec` in `editor.js` to apply `{ freq, phase }` options and added circuits `9`–`11` to `COURSE_LIBRARY` in `app.js`, running the solver automatically on load.
+
+### 3.5 V–I & Waveform Graph Tab (DC V–I & AC Time-Domain / Lissajous)
+- **Goal:** Add an interactive Canvas graph tab inside Learning Lab for DC V–I characteristics and AC waveforms/Lissajous curves.
+- **Context / Files:** `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Add a "V–I & Waveform Graph" tab inside the Learning Lab panel (using an HTML5 <canvas> with the same dark-mode engineering theme) so users can analyze graphs for both DC and AC circuits...
+- **Outcome:** Added the **V–I & Graph** tab (`#graph-canvas`, `#graph-branch-select`, `#graph-ac-mode`) plotting DC linear $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ marker, AC 2-cycle $v(t)$ & $i(t)$ waveforms, and AC $V$–$I$ Lissajous curves with live updates on run, selection, or switch toggle.
 
 ---
 
@@ -189,13 +221,13 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Requirement | Status | Verified In |
 | :--- | :---: | :--- |
 | Plain HTML, CSS & JS modular architecture (no external frameworks) | ✅ | `index.html`, `style.css`, `solver.js`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
-| Complete MNA solver ($Ax = z$) with Gauss-Jordan partial pivoting & raw outputs | ✅ | `solver.js` (`solveCircuit`, `gaussianElimination`) |
+| Complete DC & AC Phasor MNA solver ($Ax = z$) with complex Gauss-Jordan & raw outputs | ✅ | `solver.js` (`solveCircuit`, `gaussianEliminationComplex`) |
 | Wire merging via Union-Find with Ground assigned as node `0` | ✅ | `solver.js` (`find`, `union`, `groundRoots`) |
-| Pre-solve validation (missing ground, floating nodes, shorted/parallel sources, `R <= 0`) | ✅ | `solver.js` (`makeError`, BFS + degree check) |
+| Pre-solve validation (missing ground, floating nodes, shorted/parallel sources, `R <= 0`, DC/AC mix) | ✅ | `solver.js` (`makeError`, BFS + degree check) |
 | Interactive Dark-Mode HTML5 Canvas with HiDPI, Zoom (`0.4x–3.0x`) & Pan | ✅ | `renderer.js`, `editor.js` (`screenToWorld`, `worldToScreen`) |
-| Components: Wire, Ground, Resistor, DC Voltage/Current Source, Switch, Ammeter, Voltmeter | ✅ | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
+| Components: Wire, Ground, Resistor, DC/AC Voltage & Current Sources, Switch, Ammeter, Voltmeter | ✅ | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
 | Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), Save/Load JSON, Export PNG, Rotate (`R`), Delete, Help Modal | ✅ | `editor.js`, `renderer.js`, `index.html`, `app.js` |
-| Real-time logarithmic current-dot animation & live Switch toggling | ✅ | `renderer.js` (`computeEdgeFlows`, `requestAnimationFrame`), `editor.js`, `app.js` |
-| Learning Lab (8-circuit Library, 1% Check My Answer, Live MNA Matrix Inspector) | ✅ | `index.html`, `style.css`, `editor.js`, `app.js` |
-| Power Table ($P = V \cdot I$, 0.00% conservation check) & Hover Probe tooltip | ✅ | `app.js` (`buildPowerAnalysis`, `handleHoverProbe`), `renderer.js`, `editor.js` |
-| 10-circuit Self-Test Suite with expected vs. simulated `PASS`/`FAIL` | ✅ | `tests.js` (`CircuitTests.runAll`), `app.js` |
+| Real-time logarithmic DC flow & sinusoidal AC current animation + live Switch toggling | ✅ | `renderer.js` (`computeEdgeFlows`, `requestAnimationFrame`), `editor.js`, `app.js` |
+| Learning Lab (11-circuit DC/AC Library, 1% Check My Answer, Live MNA Matrix, V–I & Waveform Graph) | ✅ | `index.html`, `style.css`, `editor.js`, `app.js` |
+| Power Table ($P = \text{Re}(\tilde{V}\tilde{I}^*)$, 0.00% conservation check) & Hover Probe tooltip | ✅ | `app.js` (`buildPowerAnalysis`, `handleHoverProbe`), `renderer.js`, `editor.js` |
+| 14-circuit DC & AC Self-Test Suite with expected vs. simulated `PASS`/`FAIL` | ✅ | `tests.js` (`CircuitTests.runAll`), `app.js` |

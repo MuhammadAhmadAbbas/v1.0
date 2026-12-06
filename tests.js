@@ -14,7 +14,7 @@
     const edges = new Map();
     const grounds = new Set();
 
-    const add = (type, n1, n2, value = 0, label = null) => {
+    const add = (type, n1, n2, value = 0, label = null, extra = {}) => {
       const key = n1 < n2 ? `${n1}|${n2}` : `${n2}|${n1}`;
       const prefix = type === "resistor" ? "R" : type === "source" ? "V" : "W";
       edges.set(key, {
@@ -24,6 +24,7 @@
         n2,
         value,
         label: label || `${prefix}${edges.size + 1}`,
+        ...extra,
       });
     };
 
@@ -373,6 +374,132 @@
           return {
             pass,
             expected: "Error mentioning Shorted voltage source",
+            simulated: res.error ? `ERROR: ${res.error}` : "Solved unexpectedly (no error)",
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 11. AC Voltage Divider (10 V ∠ 0°, 50 Hz, 2 kΩ + 3 kΩ → 6 V ∠ 0°)
+      // ----------------------------------------------------------------------
+      {
+        name: "11. AC Voltage Divider (10V∠0°, 2kΩ + 3kΩ → 6V∠0°)",
+        run() {
+          const c = makeCircuit();
+          c.add("ac_source", "0,0", "0,1", 10, "ACV1", { freq: 50, phase: 0 });
+          c.add("resistor", "0,0", "1,0", 2000, "R1");
+          c.add("resistor", "1,0", "1,1", 3000, "R2");
+          c.add("wire", "1,1", "0,1");
+          c.grounds.add("0,1");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const vOut = getNodeVoltage(res, "1,0");
+          const iR1 = getBranchCurrent(res, "R1");
+          const pass = !res.error && res.isAC && approx(vOut, 6) && approx(iR1, 0.002);
+
+          return {
+            pass,
+            expected: "V(out)=6.0000V∠0°, I(R1)=0.0020A∠0°",
+            simulated: res.error
+              ? `ERROR: ${res.error}`
+              : `V(out)=${vOut?.toFixed(4)}V, I(R1)=${iR1?.toFixed(4)}A`,
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 12. AC Current Source with Parallel Resistors (2 A ∠ 0°, 3 Ω || 6 Ω)
+      // ----------------------------------------------------------------------
+      {
+        name: "12. AC Current Source Parallel (2A∠0°, 3Ω || 6Ω → 1.333A, 0.667A)",
+        run() {
+          const c = makeCircuit();
+          // '-' tail at GND (0,1), '+' head at top rail (0,0)
+          c.add("ac_current_source", "0,1", "0,0", 2, "ACI1", { freq: 50, phase: 0 });
+          c.add("wire", "0,0", "1,0");
+          c.add("wire", "1,0", "2,0");
+          c.add("resistor", "1,0", "1,1", 3, "R1");
+          c.add("resistor", "2,0", "2,1", 6, "R2");
+          c.add("wire", "2,1", "1,1");
+          c.add("wire", "1,1", "0,1");
+          c.grounds.add("0,1");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const vTop = getNodeVoltage(res, "1,0");
+          const iR1 = getBranchCurrent(res, "R1");
+          const iR2 = getBranchCurrent(res, "R2");
+          const pass =
+            !res.error &&
+            res.isAC &&
+            approx(vTop, 4) &&
+            approx(iR1, 4 / 3) &&
+            approx(iR2, 2 / 3);
+
+          return {
+            pass,
+            expected: "V(top)=4.0000V, I(R1)=1.3333A, I(R2)=0.6667A",
+            simulated: res.error
+              ? `ERROR: ${res.error}`
+              : `V(top)=${vTop?.toFixed(4)}V, I(R1)=${iR1?.toFixed(4)}A, I(R2)=${iR2?.toFixed(4)}A`,
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 13. Two Out-of-Phase AC Voltage Sources (10V∠0° & 10V∠90°, 10Ω + 10Ω)
+      // ----------------------------------------------------------------------
+      {
+        name: "13. Out-of-Phase AC Sources (10V∠0° & 10V∠90° → 7.0711V∠45°)",
+        run() {
+          const c = makeCircuit();
+          c.add("ac_source", "0,0", "0,1", 10, "ACV1", { freq: 50, phase: 0 });
+          c.add("resistor", "0,0", "1,0", 10, "R1");
+          c.add("resistor", "1,0", "2,0", 10, "R2");
+          c.add("ac_source", "2,0", "2,1", 10, "ACV2", { freq: 50, phase: 90 });
+          c.add("wire", "0,1", "1,1");
+          c.add("wire", "1,1", "2,1");
+          c.grounds.add("1,1");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const midName = res.nodeMap?.get("1,0");
+          const midNode = res.nodeVoltages?.find((n) => n.name === midName);
+          const expectedMag = 5 * Math.SQRT2; // 7.0710678 V
+          const pass =
+            !res.error &&
+            res.isAC &&
+            midNode &&
+            approx(midNode.mag, expectedMag) &&
+            approx(midNode.phaseDeg, 45);
+
+          return {
+            pass,
+            expected: `V(mid)=${expectedMag.toFixed(4)}V ∠ 45.00°`,
+            simulated: res.error
+              ? `ERROR: ${res.error}`
+              : `V(mid)=${midNode?.mag.toFixed(4)}V ∠ ${midNode?.phaseDeg.toFixed(2)}°`,
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 14. Error Test: Mixing DC and AC Sources
+      // ----------------------------------------------------------------------
+      {
+        name: "14. Error Test: Mixing DC and AC Sources",
+        run() {
+          const c = makeCircuit();
+          c.add("source", "0,0", "0,1", 10, "V1");
+          c.add("resistor", "0,0", "1,0", 10, "R1");
+          c.add("ac_source", "1,0", "1,1", 10, "ACV1", { freq: 50, phase: 0 });
+          c.add("wire", "1,1", "0,1");
+          c.grounds.add("0,1");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const pass = Boolean(res.error && /mix/i.test(res.error));
+
+          return {
+            pass,
+            expected: "Error preventing mixed DC & AC sources",
             simulated: res.error ? `ERROR: ${res.error}` : "Solved unexpectedly (no error)",
           };
         },

@@ -31,6 +31,15 @@
   const mathContent = document.getElementById("math-content");
   const probeTooltip = document.getElementById("probe-tooltip");
   const helpModal = document.getElementById("help-modal");
+  const graphBranchSelect = document.getElementById("graph-branch-select");
+  const graphAcModeRow = document.getElementById("graph-ac-mode-row");
+  const graphAcMode = document.getElementById("graph-ac-mode");
+  const graphCanvas = document.getElementById("graph-canvas");
+  const graphReadout = document.getElementById("graph-readout");
+  const demoStepsCard = document.getElementById("demo-steps-card");
+  const demoStepsBody = document.getElementById("demo-steps-body");
+  const btnDemoPlay = document.getElementById("btn-demo-play");
+  const btnPulseMode = document.getElementById("btn-pulse-mode");
 
   // --------------------------------------------------------------------------
   // Course Circuit Library (8 Prebuilt Circuits)
@@ -163,6 +172,47 @@
       ],
       grounds: ["2,2"],
     },
+    {
+      id: "ac-divider",
+      name: "9. AC Voltage Divider (10V∠0°, 50Hz, 2kΩ + 3kΩ)",
+      desc: "10 V ∠ 0° (50 Hz) across 2 kΩ + 3 kΩ producing 6.00 V ∠ 0° at the midpoint.",
+      edges: [
+        ["ac_source", "2,1", "2,2", 10, { freq: 50, phase: 0 }],
+        ["resistor", "2,1", "3,1", 2000],
+        ["resistor", "3,1", "3,2", 3000],
+        ["wire", "3,2", "2,2"],
+      ],
+      grounds: ["2,2"],
+    },
+    {
+      id: "ac-current-parallel",
+      name: "10. AC Current Source Parallel (2A∠0°, 3Ω || 6Ω)",
+      desc: "2 A ∠ 0° (50 Hz) splits across 3 Ω (1.333 A) and 6 Ω (0.667 A).",
+      edges: [
+        ["ac_current_source", "1,2", "1,1", 2, { freq: 50, phase: 0 }],
+        ["wire", "1,1", "2,1"],
+        ["wire", "2,1", "3,1"],
+        ["resistor", "2,1", "2,2", 3],
+        ["resistor", "3,1", "3,2", 6],
+        ["wire", "3,2", "2,2"],
+        ["wire", "2,2", "1,2"],
+      ],
+      grounds: ["1,2"],
+    },
+    {
+      id: "ac-phasor-sum",
+      name: "11. Two Out-of-Phase AC Sources (0° & 90°)",
+      desc: "10 V ∠ 0° and 10 V ∠ 90° (50 Hz) with two 10 Ω resistors → 7.071 V ∠ 45° midpoint.",
+      edges: [
+        ["ac_source", "1,1", "1,2", 10, { freq: 50, phase: 0 }],
+        ["resistor", "1,1", "2,1", 10],
+        ["resistor", "2,1", "3,1", 10],
+        ["ac_source", "3,1", "3,2", 10, { freq: 50, phase: 90 }],
+        ["wire", "1,2", "2,2"],
+        ["wire", "2,2", "3,2"],
+      ],
+      grounds: ["2,2"],
+    },
   ];
 
   COURSE_LIBRARY.forEach((item, idx) => {
@@ -182,7 +232,16 @@
   // Editor Initialization
   // --------------------------------------------------------------------------
   const editor = window.CircuitEditor.createEditor(canvas, {
-    onSelectionChange: renderInspector,
+    onSelectionChange: (comp) => {
+      renderInspector(comp);
+      if (comp && editor.state.lastSolution && !editor.state.lastSolution.error) {
+        const opt = Array.from(graphBranchSelect.options).find((o) => o.value === comp.label);
+        if (opt) {
+          graphBranchSelect.value = comp.label;
+          renderGraph();
+        }
+      }
+    },
     onHistoryChange: (canUndo, canRedo) => {
       btnUndo.disabled = !canUndo;
       btnRedo.disabled = !canRedo;
@@ -230,16 +289,33 @@
         ? "Ohms (Ω)"
         : comp.type === "source"
         ? "Volts (V)"
+        : comp.type === "ac_source"
+        ? "Volts RMS (V)"
         : comp.type === "current_source"
         ? "Amps (A)"
+        : comp.type === "ac_current_source"
+        ? "Amps RMS (A)"
         : null;
 
-    let html = `<p><strong>${comp.label}</strong> (${comp.type.replace("_", " ")})</p>`;
+    let html = `<p><strong>${comp.label}</strong> (${comp.type.replace(/_/g, " ")})</p>`;
     if (unit) {
       html += `
         <div class="field">
           <label for="comp-value">${unit}</label>
           <input id="comp-value" type="number" step="any" value="${comp.value}" />
+        </div>
+      `;
+    }
+
+    if (comp.type === "ac_source" || comp.type === "ac_current_source") {
+      html += `
+        <div class="field">
+          <label for="comp-freq">Frequency (Hz)</label>
+          <input id="comp-freq" type="number" step="any" min="0.1" value="${comp.freq ?? 50}" />
+        </div>
+        <div class="field">
+          <label for="comp-phase">Phase (°)</label>
+          <input id="comp-phase" type="number" step="any" value="${comp.phase ?? 0}" />
         </div>
       `;
     }
@@ -252,7 +328,9 @@
     html += `<div class="inspector-actions">`;
     if (
       comp.type === "source" ||
+      comp.type === "ac_source" ||
       comp.type === "current_source" ||
+      comp.type === "ac_current_source" ||
       comp.type === "ammeter" ||
       comp.type === "voltmeter"
     ) {
@@ -272,6 +350,26 @@
         const parsed = parseFloat(valInput.value);
         if (!Number.isNaN(parsed)) {
           editor.updateSelectedValue(parsed);
+        }
+      });
+    }
+
+    const freqInput = document.getElementById("comp-freq");
+    if (freqInput) {
+      freqInput.addEventListener("change", () => {
+        const parsed = parseFloat(freqInput.value);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          editor.updateSelectedProps({ freq: parsed });
+        }
+      });
+    }
+
+    const phaseInput = document.getElementById("comp-phase");
+    if (phaseInput) {
+      phaseInput.addEventListener("change", () => {
+        const parsed = parseFloat(phaseInput.value);
+        if (!Number.isNaN(parsed)) {
+          editor.updateSelectedProps({ phase: parsed });
         }
       });
     }
@@ -316,9 +414,12 @@
   }
 
   function buildPowerAnalysis(result) {
-    const voltageByName = new Map();
+    const nodeInfo = new Map();
     for (const nv of result.nodeVoltages) {
-      voltageByName.set(nv.name, nv.voltage);
+      nodeInfo.set(nv.name, {
+        re: nv.re !== undefined ? nv.re : nv.voltage,
+        im: nv.im || 0,
+      });
     }
 
     const edgeFlows = window.CircuitRenderer.computeEdgeFlows(editor.state.edges, result);
@@ -330,13 +431,17 @@
       if (comp.type === "wire" || comp.type === "voltmeter") continue;
 
       const flow = edgeFlows.get(key);
-      const iSigned = flow ? flow.current : 0;
-      const iMag = Math.abs(iSigned);
+      const iRe = flow && flow.re !== undefined ? flow.re : flow ? flow.current : 0;
+      const iIm = flow && flow.im !== undefined ? flow.im : 0;
+      const iMag = Math.hypot(iRe, iIm);
 
-      if (comp.type === "source") {
-        const vDrop = Math.abs(comp.value);
-        // iSigned is current flowing from n2 (-) -> n1 (+) inside source
-        const pSigned = comp.value * iSigned;
+      if (comp.type === "source" || comp.type === "ac_source") {
+        const rad = ((comp.phase || 0) * Math.PI) / 180;
+        const vRe = comp.type === "ac_source" ? comp.value * Math.cos(rad) : comp.value;
+        const vIm = comp.type === "ac_source" ? comp.value * Math.sin(rad) : 0;
+        const vDrop = Math.hypot(vRe, vIm);
+        // Real power P = Re(V * conj(I))
+        const pSigned = vRe * iRe + vIm * iIm;
         if (pSigned >= 0) totalSupplied += pSigned;
         else totalDissipated += Math.abs(pSigned);
 
@@ -347,38 +452,40 @@
           current: iMag,
           power: Math.abs(pSigned),
         });
-      } else if (comp.type === "current_source") {
+      } else if (comp.type === "current_source" || comp.type === "ac_current_source") {
         const n1Name = result.nodeMap.get(comp.n1);
         const n2Name = result.nodeMap.get(comp.n2);
-        const vTail = voltageByName.get(n1Name) ?? 0;
-        const vHead = voltageByName.get(n2Name) ?? 0;
-        const vRise = vHead - vTail;
-        const pSigned = vRise * comp.value;
+        const v1 = nodeInfo.get(n1Name) || { re: 0, im: 0 };
+        const v2 = nodeInfo.get(n2Name) || { re: 0, im: 0 };
+        const dvRe = v2.re - v1.re;
+        const dvIm = v2.im - v1.im;
+        const pSigned = dvRe * iRe + dvIm * iIm;
         if (pSigned >= 0) totalSupplied += pSigned;
         else totalDissipated += Math.abs(pSigned);
 
         rows.push({
           label: comp.label,
           role: pSigned >= 0 ? "Supplied" : "Absorbed",
-          vDrop: Math.abs(vRise),
+          vDrop: Math.hypot(dvRe, dvIm),
           current: iMag,
           power: Math.abs(pSigned),
         });
       } else {
         const n1Name = result.nodeMap.get(comp.n1);
         const n2Name = result.nodeMap.get(comp.n2);
-        const v1 = voltageByName.get(n1Name) ?? 0;
-        const v2 = voltageByName.get(n2Name) ?? 0;
-        const vDrop = Math.abs(v1 - v2);
-        const power = vDrop * iMag;
-        totalDissipated += power;
+        const v1 = nodeInfo.get(n1Name) || { re: 0, im: 0 };
+        const v2 = nodeInfo.get(n2Name) || { re: 0, im: 0 };
+        const dvRe = v1.re - v2.re;
+        const dvIm = v1.im - v2.im;
+        const power = dvRe * iRe + dvIm * iIm;
+        totalDissipated += Math.abs(power);
 
         rows.push({
           label: comp.label,
           role: "Dissipated",
-          vDrop,
+          vDrop: Math.hypot(dvRe, dvIm),
           current: iMag,
-          power,
+          power: Math.abs(power),
         });
       }
     }
@@ -452,12 +559,18 @@
       return;
     }
 
+    const fmtPhasor = (mag, phaseDeg, unitStr) => {
+      const cleanMag = Math.abs(mag) < 1e-10 ? 0 : mag;
+      const cleanAng = Math.abs(phaseDeg) < 1e-6 || cleanMag === 0 ? 0 : phaseDeg;
+      return `${cleanMag.toFixed(4)} ${unitStr} ∠ ${cleanAng.toFixed(2)}°`;
+    };
+
     const nodeRows = result.nodeVoltages
       .map(
         (n) => `
         <tr>
           <td><strong>${n.name}</strong></td>
-          <td>${formatNum(n.voltage, "V")}</td>
+          <td>${result.isAC ? fmtPhasor(n.mag, n.phaseDeg, "V") : formatNum(n.voltage, "V")}</td>
         </tr>`
       )
       .join("");
@@ -468,7 +581,11 @@
         <tr>
           <td><strong>${b.label}</strong></td>
           <td>${b.from} → ${b.to}</td>
-          <td>${formatNum(b.current, "A")}</td>
+          <td>${
+            result.isAC
+              ? `${formatCurrentSmart(b.mag)} ∠ ${(Math.abs(b.phaseDeg) < 1e-6 ? 0 : b.phaseDeg).toFixed(2)}°`
+              : formatNum(b.current, "A")
+          }</td>
         </tr>`
       )
       .join("");
@@ -496,7 +613,11 @@
                 .map((vm) =>
                   vm.floating
                     ? `<tr><td><strong>${vm.label}</strong></td><td style="color:#fca5a5">--- (floating terminal)</td></tr>`
-                    : `<tr><td><strong>${vm.label}</strong></td><td>${formatNum(vm.reading, "V")}</td></tr>`
+                    : `<tr><td><strong>${vm.label}</strong></td><td>${
+                        result.isAC
+                          ? fmtPhasor(vm.mag, vm.phaseDeg, "V")
+                          : formatNum(vm.reading, "V")
+                      }</td></tr>`
                 )
                 .join("")}</tbody>
             </table>
@@ -535,6 +656,8 @@
 
     syncQuizTargets(result);
     renderSolverMath(result);
+    syncGraphBranches(result);
+    renderGraph();
   }
 
   function syncQuizTargets(result) {
@@ -559,6 +682,294 @@
       }
     }
   }
+
+  // --------------------------------------------------------------------------
+  // V–I & Waveform Graph Renderer (DC V–I Curve & AC Time-Domain / Lissajous)
+  // --------------------------------------------------------------------------
+  function syncGraphBranches(result) {
+    const prev = graphBranchSelect.value;
+    graphBranchSelect.innerHTML = "";
+    if (!result || result.error) {
+      graphAcModeRow.hidden = true;
+      return;
+    }
+
+    const graphableTypes = new Set([
+      "resistor",
+      "source",
+      "ac_source",
+      "current_source",
+      "ac_current_source",
+    ]);
+
+    for (const comp of editor.state.edges.values()) {
+      if (!graphableTypes.has(comp.type)) continue;
+      const opt = document.createElement("option");
+      opt.value = comp.label;
+      opt.textContent = `${comp.label} (${comp.type.replace(/_/g, " ")})`;
+      graphBranchSelect.appendChild(opt);
+    }
+
+    const selectedKey = editor.state.selectedEdgeKey;
+    const selectedComp = selectedKey ? editor.state.edges.get(selectedKey) : null;
+    if (selectedComp && graphableTypes.has(selectedComp.type)) {
+      graphBranchSelect.value = selectedComp.label;
+    } else if (Array.from(graphBranchSelect.options).some((o) => o.value === prev)) {
+      graphBranchSelect.value = prev;
+    }
+
+    graphAcModeRow.hidden = !result.isAC;
+  }
+
+  function renderGraph() {
+    const W = 280;
+    const H = 210;
+    const dpr = window.devicePixelRatio || 1;
+    graphCanvas.width = Math.round(W * dpr);
+    graphCanvas.height = Math.round(H * dpr);
+    const ctx = graphCanvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Background
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, W, H);
+
+    const sol = editor.state.lastSolution;
+    if (!sol || sol.error || !graphBranchSelect.value) {
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Run a circuit to view graph", W / 2, H / 2);
+      graphReadout.textContent = "Run a circuit to plot V–I characteristics or AC waveforms.";
+      return;
+    }
+
+    const comp = Array.from(editor.state.edges.values()).find(
+      (c) => c.label === graphBranchSelect.value
+    );
+    if (!comp) return;
+
+    const pad = { l: 40, r: 14, t: 24, b: 26 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+    const cx = pad.l + pw / 2;
+    const cy = pad.t + ph / 2;
+
+    // Gridlines & axes
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) {
+      const gx = pad.l + (pw * i) / 4;
+      const gy = pad.t + (ph * i) / 4;
+      ctx.moveTo(gx, pad.t);
+      ctx.lineTo(gx, pad.t + ph);
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(pad.l + pw, gy);
+    }
+    ctx.stroke();
+
+    // Node phasors & branch current phasor
+    const nodePh = new Map();
+    for (const nv of sol.nodeVoltages) {
+      nodePh.set(nv.name, { re: nv.re ?? nv.voltage, im: nv.im || 0 });
+    }
+    const n1Ph = nodePh.get(sol.nodeMap.get(comp.n1)) || { re: 0, im: 0 };
+    const n2Ph = nodePh.get(sol.nodeMap.get(comp.n2)) || { re: 0, im: 0 };
+
+    const isSource = comp.type === "source" || comp.type === "ac_source";
+    const isCurrentSrc = comp.type === "current_source" || comp.type === "ac_current_source";
+
+    // Voltage across component
+    const dvRe = isCurrentSrc ? n2Ph.re - n1Ph.re : n1Ph.re - n2Ph.re;
+    const dvIm = isCurrentSrc ? n2Ph.im - n1Ph.im : n1Ph.im - n2Ph.im;
+    const bc = sol.branchCurrents.find((b) => b.label === comp.label);
+    const iRe = bc ? bc.re ?? bc.current : 0;
+    const iIm = bc ? bc.im || 0 : 0;
+
+    if (!sol.isAC) {
+      // DC V-I Characteristic Curve
+      const vOp = dvRe;
+      const iOp = iRe;
+      const vMax = Math.max(Math.abs(vOp) * 1.4, comp.type === "resistor" ? 10 : Math.abs(vOp) + 2, 1);
+      const iMax = Math.max(
+        Math.abs(iOp) * 1.4,
+        comp.type === "resistor" ? vMax / comp.value : Math.abs(iOp) + 0.01,
+        1e-4
+      );
+
+      const toX = (v) => cx + (v / vMax) * (pw / 2);
+      const toY = (i) => cy - (i / iMax) * (ph / 2);
+
+      // Center axes
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, cy);
+      ctx.lineTo(pad.l + pw, cy);
+      ctx.moveTo(cx, pad.t);
+      ctx.lineTo(cx, pad.t + ph);
+      ctx.stroke();
+
+      // Axis ticks
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`-${vMax.toFixed(1)}V`, pad.l + 10, pad.t + ph + 14);
+      ctx.fillText(`+${vMax.toFixed(1)}V`, pad.l + pw - 10, pad.t + ph + 14);
+      ctx.textAlign = "right";
+      ctx.fillText(formatCurrentSmart(iMax), pad.l - 4, pad.t + 6);
+      ctx.fillText(`-${formatCurrentSmart(iMax)}`, pad.l - 4, pad.t + ph);
+
+      // Characteristic line
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      if (comp.type === "resistor") {
+        ctx.moveTo(toX(-vMax), toY(-vMax / comp.value));
+        ctx.lineTo(toX(vMax), toY(vMax / comp.value));
+      } else if (isSource) {
+        const vx = toX(vOp);
+        ctx.moveTo(vx, pad.t);
+        ctx.lineTo(vx, pad.t + ph);
+      } else {
+        const iy = toY(iOp);
+        ctx.moveTo(pad.l, iy);
+        ctx.lineTo(pad.l + pw, iy);
+      }
+      ctx.stroke();
+
+      // Glowing operating point marker (V_op, I_op)
+      const ox = toX(vOp);
+      const oy = toY(iOp);
+      ctx.save();
+      ctx.shadowColor = "#fde047";
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = "#fde047";
+      ctx.beginPath();
+      ctx.arc(ox, oy, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Legend
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`DC V–I: ${comp.label}  ● Op. Point`, pad.l, 14);
+
+      graphReadout.innerHTML = `<strong>${comp.label}</strong> Operating Point: <strong>${vOp.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(iOp)}</strong>`;
+      return;
+    }
+
+    // AC Graphs: Time-Domain v(t) & i(t) OR V-I Lissajous Curve
+    const vRms = Math.hypot(dvRe, dvIm);
+    const iRms = Math.hypot(iRe, iIm);
+    const vPeak = Math.SQRT2 * vRms;
+    const iPeak = Math.SQRT2 * iRms;
+    const thetaV = Math.atan2(dvIm, dvRe);
+    const thetaI = Math.atan2(iIm, iRe);
+    const freq = sol.frequency || 50;
+    const periodMs = (1 / freq) * 1000;
+    const deltaDeg = (((thetaV - thetaI) * 180) / Math.PI + 540) % 360 - 180;
+
+    if (graphAcMode.value === "time") {
+      // Time-Domain over 2 cycles (0 .. 2/f)
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, cy);
+      ctx.lineTo(pad.l + pw, cy);
+      ctx.moveTo(pad.l, pad.t);
+      ctx.lineTo(pad.l, pad.t + ph);
+      ctx.stroke();
+
+      const steps = 160;
+      const vScale = vPeak > 1e-12 ? vPeak : 1;
+      const iScale = iPeak > 1e-12 ? iPeak : 1;
+
+      // v(t) in sky blue
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const frac = s / steps;
+        const ang = 4 * Math.PI * frac + thetaV;
+        const yVal = (vPeak * Math.sin(ang)) / vScale;
+        const px = pad.l + frac * pw;
+        const py = cy - yVal * (ph / 2 - 4);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // i(t) in amber
+      ctx.strokeStyle = "#f59e0b";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const frac = s / steps;
+        const ang = 4 * Math.PI * frac + thetaI;
+        const yVal = (iPeak * Math.sin(ang)) / iScale;
+        const px = pad.l + frac * pw;
+        const py = cy - yVal * (ph / 2 - 4);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      // Axis ticks & legend
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("0 ms", pad.l, pad.t + ph + 14);
+      ctx.fillText(`${periodMs.toFixed(1)} ms`, pad.l + pw / 2, pad.t + ph + 14);
+      ctx.fillText(`${(2 * periodMs).toFixed(1)} ms`, pad.l + pw - 14, pad.t + ph + 14);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 14);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l + 115, 14);
+    } else {
+      // V-I Lissajous Curve
+      ctx.strokeStyle = "#475569";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(pad.l, cy);
+      ctx.lineTo(pad.l + pw, cy);
+      ctx.moveTo(cx, pad.t);
+      ctx.lineTo(cx, pad.t + ph);
+      ctx.stroke();
+
+      const vScale = vPeak > 1e-12 ? vPeak : 1;
+      const iScale = iPeak > 1e-12 ? iPeak : 1;
+      const steps = 160;
+
+      ctx.strokeStyle = "#c084fc";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let s = 0; s <= steps; s++) {
+        const ang = (2 * Math.PI * s) / steps;
+        const vx = (vPeak * Math.sin(ang + thetaV)) / vScale;
+        const iy = (iPeak * Math.sin(ang + thetaI)) / iScale;
+        const px = cx + vx * (pw / 2 - 6);
+        const py = cy - iy * (ph / 2 - 6);
+        if (s === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "600 10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`AC V–I Lissajous: ${comp.label} (Δθ = ${deltaDeg.toFixed(1)}°)`, pad.l, 14);
+    }
+
+    graphReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong> · Δθ=${deltaDeg.toFixed(1)}°`;
+  }
+
+  graphBranchSelect.addEventListener("change", renderGraph);
+  graphAcMode.addEventListener("change", renderGraph);
 
   function renderSolverMath(result) {
     if (!result || result.error) {
@@ -694,33 +1105,247 @@
   document.getElementById("btn-zoom-out").addEventListener("click", () => editor.zoomOut());
   document.getElementById("btn-zoom-reset").addEventListener("click", () => editor.resetView());
 
+  function syncPulseButtonUI() {
+    btnPulseMode.classList.toggle("btn-primary", Boolean(editor.state.demoMode));
+  }
+
   function runSimulation() {
     const result = window.CircuitSolver.solveCircuit(editor.state.edges, editor.state.grounds);
     editor.setSolution(result);
     renderResults(result);
+    if (!result.error && editor.state.demoMode && !result.isAC) {
+      demoStepsCard.hidden = false;
+      renderDemoSteps(0, result);
+      startDemoStepSync();
+    } else if (result.error || result.isAC) {
+      demoStepsCard.hidden = true;
+    }
   }
 
   function stopSimulation() {
     editor.setSolution(null);
     probeTooltip.hidden = true;
+    demoStepsCard.hidden = true;
+    renderGraph();
   }
 
   document.getElementById("btn-run").addEventListener("click", runSimulation);
 
+  btnPulseMode.addEventListener("click", () => {
+    editor.state.demoMode = !editor.state.demoMode;
+    editor.state.demoPaused = false;
+    btnDemoPlay.textContent = "Pause";
+    syncPulseButtonUI();
+
+    const sol = editor.state.lastSolution;
+    if (editor.state.demoMode) {
+      if (!sol || sol.error) {
+        runSimulation();
+      } else if (!sol.isAC) {
+        demoStepsCard.hidden = false;
+        renderDemoSteps(0, sol);
+        startDemoStepSync();
+        editor.render();
+      }
+    } else {
+      demoStepsCard.hidden = true;
+      editor.render();
+    }
+  });
+
   document.getElementById("btn-clear").addEventListener("click", () => {
     editor.clearAll();
+    syncPulseButtonUI();
     probeTooltip.hidden = true;
+    demoStepsCard.hidden = true;
     resultsContent.innerHTML = `<p class="muted">Build a circuit with a Ground and click <strong>Run</strong>.</p>`;
     mathContent.innerHTML = `<p class="muted">Run a circuit to inspect the live MNA matrix equation <code>A · x = z</code> and step-by-step solution.</p>`;
     quizTarget.innerHTML = "";
     quizFeedback.innerHTML = "";
+    graphBranchSelect.innerHTML = "";
+    renderGraph();
   });
 
   document.getElementById("btn-example").addEventListener("click", () => {
     editor.loadSeriesExample();
+    syncPulseButtonUI();
+    if (!editor.state.demoMode) demoStepsCard.hidden = true;
     probeTooltip.hidden = true;
     quizFeedback.innerHTML = "";
     resultsContent.innerHTML = `<p class="muted">Example loaded (10V source, two 100Ω resistors, and a closed switch). Click <strong>Run</strong>.</p>`;
+  });
+
+  // --------------------------------------------------------------------------
+  // Current Division Demo Mode (24V, 8-Resistor Circuit Puzzle)
+  // --------------------------------------------------------------------------
+  const CURRENT_DIVISION_DEMO = {
+    demoMode: true,
+    edges: [
+      ["source", "1,2", "1,3", 24, { colorOverride: "#38bdf8" }],
+      ["wire", "1,1", "1,2", 0, { colorOverride: "#34d399" }],
+      ["wire", "1,3", "1,4", 0, { colorOverride: "#34d399" }],
+      ["resistor", "1,1", "2,1", 3, { colorOverride: "#34d399" }],
+      ["wire", "2,1", "3,1", 0, { colorOverride: "#34d399" }],
+      // First split: 3Ω || 6Ω
+      ["resistor", "3,1", "3,2", 3, { colorOverride: "#fb7185" }],
+      ["resistor", "3,1", "4,1", 6, { colorOverride: "#a78bfa" }],
+      // Center-right shorting bus (12.0 V) + shorted 3Ω + 3Ω branch (0 A)
+      ["wire", "4,1", "4,2", 0, { colorOverride: "#a78bfa" }],
+      ["wire", "4,2", "3,2", 0, { colorOverride: "#a78bfa" }],
+      ["wire", "4,1", "5,1", 0, { colorOverride: "#475569" }],
+      ["resistor", "5,1", "5,2", 3, { colorOverride: "#475569" }],
+      ["resistor", "5,2", "5,3", 3, { colorOverride: "#475569" }],
+      ["wire", "5,3", "4,3", 0, { colorOverride: "#475569" }],
+      ["wire", "4,2", "4,3", 0, { colorOverride: "#f59e0b" }],
+      // Second split: 4Ω || 4Ω
+      ["resistor", "3,2", "3,3", 4, { colorOverride: "#38bdf8" }],
+      ["wire", "3,3", "3,4", 0, { colorOverride: "#38bdf8" }],
+      ["resistor", "4,3", "4,4", 4, { colorOverride: "#f59e0b" }],
+      ["wire", "4,4", "3,4", 0, { colorOverride: "#f59e0b" }],
+      // Return to '-'
+      ["wire", "3,4", "2,4", 0, { colorOverride: "#34d399" }],
+      ["resistor", "2,4", "1,4", 3, { colorOverride: "#34d399" }],
+    ],
+    grounds: ["1,4"],
+  };
+
+  function buildDynamicCalculationSteps(edges, solution) {
+    if (!solution || solution.error) return [];
+
+    // Step 1: Active nodes & shorted / 0A branches
+    const nodeSummary = solution.nodeVoltages
+      .map((n) => `${n.name} (${n.voltage.toFixed(2)}V)`)
+      .join(", ");
+    const zeroBranches = solution.branchCurrents
+      .filter((b) => Math.abs(b.current) < 1e-6)
+      .map((b) => b.label);
+    const zeroStr = zeroBranches.length > 0 ? zeroBranches.join(", ") : "None";
+
+    // Step 2: Sources & current-division junctions
+    const sourcesList = solution.branchCurrents
+      .filter((b) => b.type === "DC Source" || b.type === "DC Current Source")
+      .map((b) => `${b.label} = <strong>${formatCurrentSmart(Math.abs(b.current))}</strong>`)
+      .join(", ") || "—";
+
+    const edgeFlows = window.CircuitRenderer.computeEdgeFlows(edges, solution);
+    const outByDot = new Map();
+    const inByDot = new Map();
+    for (const [key, flow] of edgeFlows.entries()) {
+      const mag = Math.abs(flow.current);
+      if (mag < 1e-6) continue;
+      const u = flow.current >= 0 ? flow.n1 : flow.n2;
+      const v = flow.current >= 0 ? flow.n2 : flow.n1;
+      const comp = edges.get(key);
+      if (!outByDot.has(u)) outByDot.set(u, []);
+      if (!inByDot.has(v)) inByDot.set(v, []);
+      outByDot.get(u).push({ label: comp ? comp.label : key, mag });
+      inByDot.get(v).push({ label: comp ? comp.label : key, mag });
+    }
+
+    const splits = [];
+    for (const [dot, outs] of outByDot.entries()) {
+      if (outs.length >= 2) {
+        const ins = inByDot.get(dot) || [];
+        const totalIn = ins.reduce((s, x) => s + x.mag, 0) || outs.reduce((s, x) => s + x.mag, 0);
+        const nodeName = solution.nodeMap.get(dot) || dot;
+        const parts = outs.map((o) => formatCurrentSmart(o.mag)).join(" + ");
+        splits.push(`${nodeName}: ${formatCurrentSmart(totalIn)} → ${parts}`);
+      }
+    }
+    const splitStr = splits.length > 0 ? splits.join("<br/>") : "Single series path (no splits).";
+
+    // Step 3: Branch currents & voltage drops
+    const powerInfo = buildPowerAnalysis(solution);
+    const loadLines = powerInfo.rows
+      .filter((r) => r.role === "Dissipated")
+      .slice(0, 6)
+      .map((r) => `${r.label}: ${formatCurrentSmart(r.current)} (ΔV=${r.vDrop.toFixed(2)}V)`)
+      .join(" · ") || "—";
+
+    // Step 4: Power conservation
+    return [
+      {
+        title: "Step 1: Nodes & 0A Branches",
+        body: `0A branches: <strong>${zeroStr}</strong><br/>Nodes: ${nodeSummary}`,
+      },
+      {
+        title: "Step 2: Sources & Current Splits",
+        body: `Sources: ${sourcesList}<br/>${splitStr}`,
+      },
+      {
+        title: "Step 3: Branch Currents & ΔV",
+        body: loadLines,
+      },
+      {
+        title: "Step 4: Power Conservation Check",
+        body: `Supplied: <strong>${formatPower(powerInfo.totalSupplied)}</strong> · Dissipated: <strong>${formatPower(powerInfo.totalDissipated)}</strong><br/>Error: <span class="power-ok">${powerInfo.errorPct.toFixed(2)}%</span>`,
+      },
+    ];
+  }
+
+  function renderDemoSteps(activeIdx, solution) {
+    const steps = buildDynamicCalculationSteps(editor.state.edges, solution || editor.state.lastSolution);
+    demoStepsBody.innerHTML = steps
+      .map(
+        (s, i) => `
+      <div class="demo-step ${i === activeIdx ? "active" : ""}">
+        <strong>${s.title}</strong>
+        <div>${s.body}</div>
+      </div>`
+      )
+      .join("");
+  }
+
+  let demoStepTimer = null;
+  function startDemoStepSync() {
+    if (demoStepTimer) clearInterval(demoStepTimer);
+    demoStepTimer = setInterval(() => {
+      if (demoStepsCard.hidden || !editor.state.demoMode || !editor.state.lastSolution) {
+        clearInterval(demoStepTimer);
+        demoStepTimer = null;
+        return;
+      }
+      const p = editor.state.demoCurrentPhase || 0;
+      const idx = p < 0.25 ? 0 : p < 0.5 ? 1 : p < 0.75 ? 2 : 3;
+      const nodes = demoStepsBody.querySelectorAll(".demo-step");
+      nodes.forEach((el, i) => el.classList.toggle("active", i === idx));
+    }, 150);
+  }
+
+  document.getElementById("btn-current-demo").addEventListener("click", () => {
+    editor.loadCircuitSpec(CURRENT_DIVISION_DEMO);
+    editor.state.demoPaused = false;
+    btnDemoPlay.textContent = "Pause";
+    syncPulseButtonUI();
+    runSimulation();
+  });
+
+  btnDemoPlay.addEventListener("click", () => {
+    if (!editor.state.demoMode) return;
+    if (editor.state.demoPaused) {
+      editor.state.demoPaused = false;
+      btnDemoPlay.textContent = "Pause";
+    } else {
+      editor.state.demoPaused = true;
+      editor.state.demoFrozenPhase = editor.state.demoCurrentPhase || 0;
+      btnDemoPlay.textContent = "Play";
+    }
+  });
+
+  document.getElementById("btn-demo-replay").addEventListener("click", () => {
+    editor.state.demoMode = true;
+    editor.state.demoPaused = false;
+    editor.state.demoFrozenPhase = 0;
+    btnDemoPlay.textContent = "Pause";
+    syncPulseButtonUI();
+    runSimulation();
+  });
+
+  document.getElementById("btn-demo-close").addEventListener("click", () => {
+    demoStepsCard.hidden = true;
+    editor.state.demoMode = false;
+    syncPulseButtonUI();
+    editor.render();
   });
 
   // Help Modal & Global Shortcuts (Space = Run/Stop, Esc = Close Help, Resize)

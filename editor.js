@@ -55,7 +55,11 @@
       hoverEdge: null,
       hoverNode: null,
       wirePreview: null,
-      nextId: { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1 },
+      demoMode: false,
+      demoPaused: false,
+      demoFrozenPhase: 0,
+      demoCurrentPhase: 0,
+      nextId: { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 },
     };
 
     const history = [];
@@ -79,7 +83,7 @@
       const snap = JSON.parse(jsonStr);
       state.edges = new Map(snap.edges);
       state.grounds = new Set(snap.grounds);
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ...snap.nextId };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, ...snap.nextId };
       if (state.selectedEdgeKey && !state.edges.has(state.selectedEdgeKey)) {
         state.selectedEdgeKey = null;
       }
@@ -260,7 +264,9 @@
     function getPrefixAndDefault(type) {
       if (type === "resistor") return { prefix: "R", defaultValue: 100 };
       if (type === "source") return { prefix: "V", defaultValue: 10 };
+      if (type === "ac_source") return { prefix: "ACV", defaultValue: 10, freq: 50, phase: 0 };
       if (type === "current_source") return { prefix: "I", defaultValue: 1 };
+      if (type === "ac_current_source") return { prefix: "ACI", defaultValue: 1, freq: 50, phase: 0 };
       if (type === "ammeter") return { prefix: "A", defaultValue: 0 };
       if (type === "voltmeter") return { prefix: "VM", defaultValue: 0 };
       if (type === "switch") return { prefix: "SW", defaultValue: 0 };
@@ -269,7 +275,7 @@
 
     function placeComponent(n1, n2, type) {
       const key = canonicalEdgeKey(n1, n2);
-      const { prefix, defaultValue } = getPrefixAndDefault(type);
+      const { prefix, defaultValue, freq, phase } = getPrefixAndDefault(type);
 
       const comp = {
         id: key,
@@ -280,6 +286,8 @@
         label: `${prefix}${state.nextId[prefix]++}`,
       };
       if (type === "switch") comp.closed = true;
+      if (freq !== undefined) comp.freq = freq;
+      if (phase !== undefined) comp.phase = phase;
 
       state.edges.set(key, comp);
       state.selectedEdgeKey = key;
@@ -561,7 +569,9 @@
           const comp = state.edges.get(state.selectedEdgeKey);
           if (
             comp.type === "source" ||
+            comp.type === "ac_source" ||
             comp.type === "current_source" ||
+            comp.type === "ac_current_source" ||
             comp.type === "ammeter" ||
             comp.type === "voltmeter"
           ) {
@@ -623,12 +633,23 @@
       global.CircuitRenderer.render(canvas, state, CONFIG);
     }
 
+    function updateSelectedProps(patch) {
+      if (!state.selectedEdgeKey || !state.edges.has(state.selectedEdgeKey)) return;
+      const comp = state.edges.get(state.selectedEdgeKey);
+      Object.assign(comp, patch);
+      clearHighlights();
+      pushHistory();
+      global.CircuitRenderer.render(canvas, state, CONFIG);
+    }
+
     function flipSelectedSource() {
       if (!state.selectedEdgeKey || !state.edges.has(state.selectedEdgeKey)) return;
       const comp = state.edges.get(state.selectedEdgeKey);
       if (
         comp.type !== "source" &&
+        comp.type !== "ac_source" &&
         comp.type !== "current_source" &&
+        comp.type !== "ac_current_source" &&
         comp.type !== "ammeter" &&
         comp.type !== "voltmeter"
       ) {
@@ -660,7 +681,9 @@
       state.edges.clear();
       state.grounds.clear();
       state.selectedEdgeKey = null;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1 };
+      state.demoMode = false;
+      state.demoPaused = false;
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
       clearHighlights();
       pushHistory();
       notifyChange();
@@ -671,7 +694,7 @@
       state.edges.clear();
       state.grounds.clear();
       state.selectedEdgeKey = null;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1 };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
       clearHighlights();
 
       const add = (type, a, b, value = 0) => {
@@ -705,19 +728,17 @@
       state.edges.clear();
       state.grounds.clear();
       state.selectedEdgeKey = null;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1 };
+      if (spec.demoMode !== undefined) {
+        state.demoMode = Boolean(spec.demoMode);
+      }
+      state.demoPaused = false;
+      state.demoFrozenPhase = 0;
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
       clearHighlights();
 
       for (const item of spec.edges) {
-        const [type, a, b, value = 0, closed = true] = item;
-        const prefix =
-          type === "resistor"
-            ? "R"
-            : type === "source"
-            ? "V"
-            : type === "switch"
-            ? "SW"
-            : "W";
+        const [type, a, b, value = 0, extra = true] = item;
+        const { prefix } = getPrefixAndDefault(type);
         const key = canonicalEdgeKey(a, b);
         const comp = {
           id: key,
@@ -727,7 +748,15 @@
           value,
           label: `${prefix}${state.nextId[prefix]++}`,
         };
-        if (type === "switch") comp.closed = closed;
+        if (type === "switch") comp.closed = typeof extra === "boolean" ? extra : true;
+        if (typeof extra === "object" && extra !== null) {
+          if (extra.freq !== undefined) comp.freq = extra.freq;
+          if (extra.phase !== undefined) comp.phase = extra.phase;
+          if (extra.colorOverride) comp.colorOverride = extra.colorOverride;
+        } else if (type === "ac_source" || type === "ac_current_source") {
+          comp.freq = 50;
+          comp.phase = 0;
+        }
         state.edges.set(key, comp);
       }
 
@@ -747,7 +776,7 @@
       }
       state.edges = new Map(data.edges);
       state.grounds = new Set(data.grounds);
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ...(data.nextId || {}) };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, ...(data.nextId || {}) };
       state.selectedEdgeKey = null;
       clearHighlights();
       pushHistory();
@@ -781,6 +810,7 @@
       redo,
       deleteSelected,
       updateSelectedValue,
+      updateSelectedProps,
       flipSelectedSource,
       toggleSelectedSwitch,
       clearAll,
