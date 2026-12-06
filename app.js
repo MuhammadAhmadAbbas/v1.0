@@ -213,6 +213,35 @@
       ],
       grounds: ["2,2"],
     },
+    {
+      id: "current-division-24v",
+      name: "12. 24V Current Division Puzzle (8 Resistors)",
+      desc: "24 V, 8-resistor network with 3Ω||6Ω (1.6A/0.8A), 4Ω||4Ω (1.2A/1.2A), and shorted 0A branch.",
+      demoMode: true,
+      edges: [
+        ["source", "1,2", "1,3", 24, { colorOverride: "#38bdf8" }],
+        ["wire", "1,1", "1,2", 0, { colorOverride: "#34d399" }],
+        ["wire", "1,3", "1,4", 0, { colorOverride: "#34d399" }],
+        ["resistor", "1,1", "2,1", 3, { colorOverride: "#34d399" }],
+        ["wire", "2,1", "3,1", 0, { colorOverride: "#34d399" }],
+        ["resistor", "3,1", "3,2", 3, { colorOverride: "#fb7185" }],
+        ["resistor", "3,1", "4,1", 6, { colorOverride: "#a78bfa" }],
+        ["wire", "4,1", "4,2", 0, { colorOverride: "#a78bfa" }],
+        ["wire", "4,2", "3,2", 0, { colorOverride: "#a78bfa" }],
+        ["wire", "4,1", "5,1", 0, { colorOverride: "#475569" }],
+        ["resistor", "5,1", "5,2", 3, { colorOverride: "#475569" }],
+        ["resistor", "5,2", "5,3", 3, { colorOverride: "#475569" }],
+        ["wire", "5,3", "4,3", 0, { colorOverride: "#475569" }],
+        ["wire", "4,2", "4,3", 0, { colorOverride: "#f59e0b" }],
+        ["resistor", "3,2", "3,3", 4, { colorOverride: "#38bdf8" }],
+        ["wire", "3,3", "3,4", 0, { colorOverride: "#38bdf8" }],
+        ["resistor", "4,3", "4,4", 4, { colorOverride: "#f59e0b" }],
+        ["wire", "4,4", "3,4", 0, { colorOverride: "#f59e0b" }],
+        ["wire", "3,4", "2,4", 0, { colorOverride: "#34d399" }],
+        ["resistor", "2,4", "1,4", 3, { colorOverride: "#34d399" }],
+      ],
+      grounds: ["1,4"],
+    },
   ];
 
   COURSE_LIBRARY.forEach((item, idx) => {
@@ -1313,8 +1342,13 @@
   }
 
   document.getElementById("btn-current-demo").addEventListener("click", () => {
-    editor.loadCircuitSpec(CURRENT_DIVISION_DEMO);
+    // Keep the user's drawn circuit intact; only load the 24V fallback if grid is empty
+    if (editor.state.edges.size === 0) {
+      editor.loadCircuitSpec(CURRENT_DIVISION_DEMO);
+    }
+    editor.state.demoMode = true;
     editor.state.demoPaused = false;
+    editor.state.demoFrozenPhase = 0;
     btnDemoPlay.textContent = "Pause";
     syncPulseButtonUI();
     runSimulation();
