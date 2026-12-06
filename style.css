@@ -589,6 +589,20 @@ kbd {
   line-height: 1.4;
 }
 
+.test-row {
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.test-row:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.test-hint {
+  font-size: 0.72rem;
+  color: var(--primary);
+}
+
 @media (max-width: 1040px) {
   .workspace {
     grid-template-columns: 1fr;

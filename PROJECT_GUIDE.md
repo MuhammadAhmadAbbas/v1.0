@@ -39,8 +39,8 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 5. **Floating / Disconnected Nodes:** Runs BFS from `GND` (`0`) over conducting components to catch disconnected islands, and flags non-ground nodes with degree `1` (dangling open circuits / open-circuited current sources).
 6. **Singularity & `NaN` Guards:** Rejects pivots `< 1e-12` and checks `Number.isFinite` on all outputs.
 
-### C. Interactive HTML5 Canvas Editor (`editor.js`, `renderer.js`)
-- **HiDPI & Camera Transform:** Uses `window.devicePixelRatio` scaling plus `state.camera` (`zoom`, `panX`, `panY`).
+### C. Interactive Infinite HTML5 Canvas Editor (`editor.js`, `renderer.js`)
+- **Infinite Grid & HiDPI:** Unbounded integer grid `(x, y)` (including negative coordinates); `renderer.js` computes `minGx..maxGx` and `minGy..maxGy` from `state.camera` and renders crisp lines/dots across the visible viewport using `window.devicePixelRatio`.
 - **Zoom & Pan:**
   - Mouse-wheel zoom centered on the cursor (`0.4x` to `3.0x`).
   - Topbar **Zoom Out (`−`)**, live percentage badge (`100%`), **Zoom In (`+`)**, and **Reset** buttons.
@@ -69,16 +69,17 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 
 ### E. Real-Time Animation, Power Table & Hover Probe
 - **Logarithmic DC & Oscillating AC Animation:** `computeEdgeFlows` propagates complex KCL currents `{ re, im }` across all wire trees via post-order DFS. For DC circuits, `requestAnimationFrame` animates glowing dots unidirectionally (`+` to `−`) with speed/size scaled logarithmically (`Math.log10(|I| * 1e6)`). For AC circuits, dots oscillate sinusoidally back and forth with phase `atan2(im, re)`.
+- **Pulse Flow & Current Division Simulation (`computePulseSchedule`, `buildDynamicCalculationSteps`):** Toggling **Pulse Flow** or clicking **Simulate Current Division** animates splitting/recombining glowing pulses with attached current pill badges (`2.4A`, `1.6A`, `0.8A`) for any DC circuit on the grid, synchronized with a 4-step **Calculation Steps** card (with **Pause/Play** and **Replay**).
 - **Live Switch Toggling:** Clicking any **Switch** while the simulation is running toggles it open/closed and immediately re-solves without stopping the animation.
 - **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and average real power ($P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `µW`/`mW`/`W`), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
 - **Hover Probe (`handleHoverProbe`):** Hovering over any solved node, wire, or component displays a floating multimeter tooltip (`#probe-tooltip`) with exact node voltage and branch current.
 
-### F. Learning Lab & Self-Test Suite
-- **Course Circuit Library:** 11 prebuilt DC & AC circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series, AC Voltage Divider, AC Current Parallel, Out-of-Phase AC Sources).
+### F. Learning Lab & Clickable Self-Test Suite
+- **Course Circuit Library:** 12 prebuilt DC & AC circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series, AC Voltage Divider, AC Current Parallel, Out-of-Phase AC Sources, and the 24 V 8-Resistor Current Division Puzzle).
 - **Check My Answer Mode:** Verifies user-calculated node voltages or resistor currents within `1%` tolerance (`✅ Correct` / `❌ Try Again`).
 - **Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
 - **V–I & Waveform Graph Tab (`renderGraph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC 2-cycle time-domain $v(t)$ & $i(t)$ waveforms and $V$–$I$ Lissajous curves.
-- **Self-Test Suite (`tests.js`):** 14 hand-calculated DC & AC circuits and error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`.
+- **Clickable Self-Test Suite (`tests.js`):** 14 hand-calculated DC & AC circuits and error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`. Clicking any test row in the table loads that circuit onto the grid and simulates it live.
 
 ---
 

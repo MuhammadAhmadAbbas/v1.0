@@ -253,19 +253,29 @@
     ctx.translate(cam.panX, cam.panY);
     ctx.scale(cam.zoom, cam.zoom);
 
-    // 2. Subtle engineering grid lines
+    // Compute visible world grid bounds for the infinite grid
+    const worldMinX = (0 - cam.panX) / cam.zoom;
+    const worldMaxX = (logicalWidth - cam.panX) / cam.zoom;
+    const worldMinY = (0 - cam.panY) / cam.zoom;
+    const worldMaxY = (logicalHeight - cam.panY) / cam.zoom;
+    const minGx = Math.floor((worldMinX - padding) / cellSize) - 1;
+    const maxGx = Math.ceil((worldMaxX - padding) / cellSize) + 1;
+    const minGy = Math.floor((worldMinY - padding) / cellSize) - 1;
+    const maxGy = Math.ceil((worldMaxY - padding) / cellSize) + 1;
+
+    // 2. Subtle engineering grid lines across visible viewport
     ctx.strokeStyle = COLORS.gridLine;
     ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
     ctx.beginPath();
-    for (let x = 0; x < cols; x++) {
-      const p1 = toPx(x, 0);
-      const p2 = toPx(x, rows - 1);
+    for (let x = minGx; x <= maxGx; x++) {
+      const p1 = toPx(x, minGy);
+      const p2 = toPx(x, maxGy);
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
     }
-    for (let y = 0; y < rows; y++) {
-      const p1 = toPx(0, y);
-      const p2 = toPx(cols - 1, y);
+    for (let y = minGy; y <= maxGy; y++) {
+      const p1 = toPx(minGx, y);
+      const p2 = toPx(maxGx, y);
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
     }
@@ -458,8 +468,8 @@
       }
     }
 
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
+    for (let y = minGy; y <= maxGy; y++) {
+      for (let x = minGx; x <= maxGx; x++) {
         const key = `${x},${y}`;
         const p = toPx(x, y);
         const isGrounded = state.grounds.has(key);

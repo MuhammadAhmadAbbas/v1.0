@@ -47,6 +47,13 @@
     return entry ? entry.current : undefined;
   }
 
+  function snapshot(c) {
+    return {
+      edges: Array.from(c.edges.values()).map((e) => ({ ...e })),
+      grounds: Array.from(c.grounds),
+    };
+  }
+
   function buildTests() {
     return [
       // ----------------------------------------------------------------------
@@ -70,6 +77,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(mid)=6.0000V, I(R1)=0.0060A, I(R2)=0.0060A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -98,6 +106,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(out)=6.0000V, I=0.0020A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -130,6 +139,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "I(R1)=4.0000A, I(R2)=2.0000A, I(V1)=6.0000A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -168,6 +178,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(A)=12.0000V, I(R1)=3.0000A, I(R2)=2.0000A, I(R3)=1.0000A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -205,6 +216,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "I(Rb)=0.0000A",
             simulated: res.error ? `ERROR: ${res.error}` : `I(Rb)=${iBridge?.toFixed(4)}A`,
           };
@@ -242,6 +254,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(A)=8.0000V, V(B)=6.0000V, I(Rb)=1.0000A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -280,6 +293,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(A)=6.0000V, I(R1)=1.5000A, I(R2)=1.5000A, I(R3)=0.0000A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -294,19 +308,17 @@
       {
         name: "8. Open Switch (0 A) vs Closed Switch (0.1 A)",
         run() {
-          // Open switch modeled as 1e10 Ω air-gap contact
           const openC = makeCircuit();
           openC.add("source", "0,0", "0,1", 10, "V1");
           openC.add("resistor", "0,0", "1,0", 100, "R1");
-          openC.add("resistor", "1,0", "1,1", 1e10, "SW_open");
+          openC.add("switch", "1,0", "1,1", 0, "SW1", { closed: false });
           openC.add("wire", "1,1", "0,1");
           openC.grounds.add("0,1");
 
-          // Closed switch modeled as an ideal wire (0 Ω)
           const closedC = makeCircuit();
           closedC.add("source", "0,0", "0,1", 10, "V1");
           closedC.add("resistor", "0,0", "1,0", 100, "R1");
-          closedC.add("wire", "1,0", "1,1");
+          closedC.add("switch", "1,0", "1,1", 0, "SW1", { closed: true });
           closedC.add("wire", "1,1", "0,1");
           closedC.grounds.add("0,1");
 
@@ -323,6 +335,7 @@
 
           return {
             pass,
+            circuit: snapshot(closedC),
             expected: "I(open)=0.0000A, I(closed)=0.1000A",
             simulated:
               resOpen.error || resClosed.error
@@ -349,6 +362,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "Error mentioning Missing Ground",
             simulated: res.error ? `ERROR: ${res.error}` : "Solved unexpectedly (no error)",
           };
@@ -373,6 +387,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "Error mentioning Shorted voltage source",
             simulated: res.error ? `ERROR: ${res.error}` : "Solved unexpectedly (no error)",
           };
@@ -399,6 +414,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(out)=6.0000V∠0°, I(R1)=0.0020A∠0°",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -437,6 +453,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "V(top)=4.0000V, I(R1)=1.3333A, I(R2)=0.6667A",
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -473,6 +490,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: `V(mid)=${expectedMag.toFixed(4)}V ∠ 45.00°`,
             simulated: res.error
               ? `ERROR: ${res.error}`
@@ -499,6 +517,7 @@
 
           return {
             pass,
+            circuit: snapshot(c),
             expected: "Error preventing mixed DC & AC sources",
             simulated: res.error ? `ERROR: ${res.error}` : "Solved unexpectedly (no error)",
           };

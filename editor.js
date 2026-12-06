@@ -34,8 +34,8 @@
     return a < b ? `${a}|${b}` : `${b}|${a}`;
   }
 
-  function inBounds(x, y) {
-    return x >= 0 && x < CONFIG.cols && y >= 0 && y < CONFIG.rows;
+  function inBounds() {
+    return true; // Infinite grid: all integer (x, y) coordinates are valid
   }
 
   const MIN_ZOOM = 0.4;
@@ -297,6 +297,7 @@
     }
 
 
+
     function computeOrthogonalWire(startKey, endKey) {
       const a = parseNodeKey(startKey);
       const b = parseNodeKey(endKey);
@@ -463,8 +464,8 @@
         const targetDot =
           dot ||
           nodeKey(
-            Math.max(0, Math.min(CONFIG.cols - 1, Math.round((px - CONFIG.padding) / CONFIG.cellSize))),
-            Math.max(0, Math.min(CONFIG.rows - 1, Math.round((py - CONFIG.padding) / CONFIG.cellSize)))
+            Math.round((px - CONFIG.padding) / CONFIG.cellSize),
+            Math.round((py - CONFIG.padding) / CONFIG.cellSize)
           );
         const start = parseNodeKey(dragStartNode);
         const end = parseNodeKey(targetDot);
@@ -602,6 +603,7 @@
     }
 
 
+
     window.addEventListener("keyup", (e) => {
       if (e.code === "Space") {
         spaceHeld = false;
@@ -662,6 +664,7 @@
     }
 
 
+
     function toggleSelectedSwitch() {
       if (!state.selectedEdgeKey || !state.edges.has(state.selectedEdgeKey)) return;
       const comp = state.edges.get(state.selectedEdgeKey);
@@ -688,6 +691,7 @@
       pushHistory();
       notifyChange();
     }
+
 
 
     function loadSeriesExample() {
@@ -723,6 +727,7 @@
       pushHistory();
       notifyChange();
     }
+
 
     function loadCircuitSpec(spec) {
       state.edges.clear();
@@ -768,6 +773,31 @@
       notifyChange();
     }
 
+    function loadTestCircuit(circuit) {
+      state.edges.clear();
+      state.grounds.clear();
+      state.selectedEdgeKey = null;
+      state.demoPaused = false;
+      state.demoFrozenPhase = 0;
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
+      clearHighlights();
+
+      for (const comp of circuit.edges) {
+        state.edges.set(comp.id, { ...comp });
+      }
+      for (const g of circuit.grounds) {
+        state.grounds.add(g);
+      }
+
+      // Reset camera so test circuits (starting around 0,0) are cleanly centered/visible
+      state.camera = { zoom: 1, panX: 0, panY: 0 };
+      if (callbacks.onCameraChange) callbacks.onCameraChange(state.camera);
+
+      pushHistory();
+      notifyChange();
+    }
+
+
 
     function loadFromJSON(jsonText) {
       const data = JSON.parse(jsonText);
@@ -782,6 +812,7 @@
       pushHistory();
       notifyChange();
     }
+
 
 
     function setSolution(result) {
@@ -816,6 +847,7 @@
       clearAll,
       loadSeriesExample,
       loadCircuitSpec,
+      loadTestCircuit,
       loadFromJSON,
       toJSON: () => takeSnapshot(),
       setSolution,

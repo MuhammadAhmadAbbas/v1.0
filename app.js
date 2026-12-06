@@ -1420,17 +1420,21 @@
     editor.render();
   });
 
+  let lastTestReport = null;
+
   document.getElementById("btn-tests").addEventListener("click", () => {
     const report = window.CircuitTests.runAll();
+    lastTestReport = report;
     const rows = report.results
       .map(
-        (r) => `
-        <tr>
+        (r, idx) => `
+        <tr class="test-row" data-test-idx="${idx}" title="Click to load and simulate on grid">
           <td><strong style="color:${r.pass ? "#34d399" : "#ef4444"}">${r.pass ? "PASS" : "FAIL"}</strong></td>
           <td>
             <div><strong>${r.name}</strong></div>
             <div class="muted">Expected: ${r.expected}</div>
             <div class="muted">Simulated: ${r.simulated}</div>
+            <div class="test-hint">Click to load &amp; simulate →</div>
           </td>
         </tr>`
       )
@@ -1438,13 +1442,25 @@
 
     resultsContent.innerHTML = `
       <div class="result-group">
-        <h3>Self-Tests: ${report.passed} / ${report.total} Passed</h3>
+        <h3>Self-Tests: ${report.passed} / ${report.total} Passed (Click any row to load)</h3>
         <table class="result-table">
           <thead><tr><th>Status</th><th>Case</th></tr></thead>
           <tbody>${rows}</tbody>
         </table>
       </div>
     `;
+  });
+
+  resultsContent.addEventListener("click", (e) => {
+    const row = e.target.closest(".test-row");
+    if (!row || !lastTestReport) return;
+    const idx = Number(row.dataset.testIdx);
+    const item = lastTestReport.results[idx];
+    if (!item || !item.circuit) return;
+    editor.loadTestCircuit(item.circuit);
+    quizFeedback.innerHTML = "";
+    probeTooltip.hidden = true;
+    runSimulation();
   });
 
   // Save JSON
