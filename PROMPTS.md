@@ -21,6 +21,8 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Phase 2 | 2.7 Current Division Pulse Simulation & Dynamic Calculation Steps | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
 | Phase 2 | 2.8 Infinite Pan-and-Zoom Schematic Grid | `editor.js`, `renderer.js` |
 | Phase 2 | 2.9 Synchronized Split & Merge Current Pulse Timing | `renderer.js` |
+| Phase 2 | 2.10 Voltage Heatmap & Resistor Thermal Glow | `index.html`, `editor.js`, `renderer.js`, `app.js` |
+| Phase 2 | 2.11 Live Inspector Sliders & Instant Re-Solve | `editor.js`, `style.css`, `app.js` |
 | Phase 3 | 3.1 Learning Lab Panel (Library, Check My Answer, & MNA Math Inspector) | `index.html`, `style.css`, `editor.js`, `app.js` |
 | Phase 3 | 3.2 Power Table & Interactive Hover Probe | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
 | Phase 3 | 3.3 Clickable 14-Circuit DC & AC Self-Test Suite | `tests.js`, `index.html`, `style.css`, `editor.js`, `app.js` |
@@ -171,6 +173,20 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > Update computePulseSchedule and the demoMode pulse renderer in renderer.js so that divided currents along parallel branches always split from a junction and merge at the downstream junction at the exact same time, even when one branch has more wire segments than the other...
 - **Outcome:** Updated `computePulseSchedule` in `renderer.js` to collapse non-branching series chains into branch paths `A → ... → B`, compute longest-path topological levels on the junction DAG, and interpolate pulses smoothly across each branch's shared `[tStart, tEnd]` window.
 
+### 2.10 Voltage Heatmap & Resistor Thermal Glow
+- **Goal:** Add a canvas Heatmap mode coloring nodes/wires by voltage (`0 V → Vmax`) and glowing resistors by dissipated power ($P = I^2 R$).
+- **Context / Files:** `index.html`, `editor.js`, `renderer.js`, `app.js`
+- **Prompt:**
+  > Update index.html, style.css, renderer.js, and app.js to add a Voltage Heatmap & Resistor Thermal Glow interface mode...
+- **Outcome:** Added `#btn-heatmap` in `index.html`/`app.js`, `heatmapMode` in `editor.js`, and `voltageToHeatmapColor`, `drawHeatmapLegend`, and $P/P_{\max}$ resistor thermal aura in `renderer.js`.
+
+### 2.11 Live Inspector Sliders & Instant Re-Solve
+- **Goal:** Add synchronized range sliders in the Inspector that re-solve and update the entire UI live while dragging without flooding Undo history.
+- **Context / Files:** `editor.js`, `style.css`, `app.js`
+- **Prompt:**
+  > Update editor.js and app.js to add Live Inspector Sliders for real-time interactive tuning...
+- **Outcome:** Added `#comp-slider` in `app.js` (`1–10k Ω` / `0–50 V/A` auto-expanding) and `updateSelectedValue(val, commitHistory)` in `editor.js` so `input` drags re-solve live and `change` commits one clean Undo step.
+
 ---
 
 ## Phase 3: Learning Features, Power Analysis & Automated Testing
@@ -251,7 +267,8 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Interactive Dark-Mode Infinite HTML5 Canvas with HiDPI, Zoom (`0.4x–3.0x`) & Pan | ✅ | `renderer.js`, `editor.js` (`screenToWorld`, `worldToScreen`, `minGx..maxGx`) |
 | Components: Wire, Ground, Resistor, DC/AC Voltage & Current Sources, Switch, Ammeter, Voltmeter | ✅ | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
 | Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), Save/Load JSON, Export PNG, Rotate (`R`), Delete, Help Modal | ✅ | `editor.js`, `renderer.js`, `index.html`, `app.js` |
-| Real-time logarithmic DC flow, AC oscillation, & Pulse/Badge Current Division + Dynamic Steps | ✅ | `renderer.js` (`computeEdgeFlows`, `computePulseSchedule`), `app.js` |
+| Real-time logarithmic DC flow, AC oscillation, Pulse/Badge Current Division & Voltage Heatmap/Thermal Glow | ✅ | `renderer.js` (`computeEdgeFlows`, `computePulseSchedule`, `voltageToHeatmapColor`), `app.js` |
+| Live Inspector Sliders + Instant Re-Solve without Undo flooding | ✅ | `editor.js` (`updateSelectedValue`), `app.js` (`#comp-slider`), `style.css` |
 | Learning Lab (12-circuit DC/AC Library, 1% Check My Answer, Live MNA Matrix, V–I & Waveform Graph) | ✅ | `index.html`, `style.css`, `editor.js`, `app.js` |
 | Power Table ($P = \text{Re}(\tilde{V}\tilde{I}^*)$, 0.00% conservation check) & Hover Probe tooltip | ✅ | `app.js` (`buildPowerAnalysis`, `handleHoverProbe`), `renderer.js`, `editor.js` |
 | Clickable 14-circuit DC & AC Self-Test Suite (click any row to load & simulate) | ✅ | `tests.js` (`CircuitTests.runAll`), `editor.js`, `app.js` |

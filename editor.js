@@ -56,6 +56,7 @@
       hoverNode: null,
       wirePreview: null,
       demoMode: false,
+      heatmapMode: false,
       demoPaused: false,
       demoFrozenPhase: 0,
       demoCurrentPhase: 0,
@@ -626,12 +627,14 @@
       global.CircuitRenderer.render(canvas, state, CONFIG);
     }
 
-    function updateSelectedValue(val) {
+    function updateSelectedValue(val, commitHistory = true) {
       if (!state.selectedEdgeKey || !state.edges.has(state.selectedEdgeKey)) return;
       const comp = state.edges.get(state.selectedEdgeKey);
       comp.value = val;
-      clearHighlights();
-      pushHistory();
+      if (commitHistory) {
+        clearHighlights();
+        pushHistory();
+      }
       global.CircuitRenderer.render(canvas, state, CONFIG);
     }
 

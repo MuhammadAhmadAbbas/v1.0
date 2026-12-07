@@ -73,6 +73,8 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 - **Live Switch Toggling:** Clicking any **Switch** while the simulation is running toggles it open/closed and immediately re-solves without stopping the animation.
 - **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and average real power ($P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `µW`/`mW`/`W`), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
 - **Hover Probe (`handleHoverProbe`):** Hovering over any solved node, wire, or component displays a floating multimeter tooltip (`#probe-tooltip`) with exact node voltage and branch current.
+- **Voltage Heatmap & Resistor Thermal Glow (`#btn-heatmap`):** Maps node/wire voltages from `0 V` (cool blue `#38bdf8`) through cyan and amber to `Vmax` (hot red `#ef4444`) with a `0V → Vmax` canvas legend, and adds a thermal glow around resistors scaled by $P / P_{\max}$ ($P = I^2 R$).
+- **Live Inspector Sliders (`#comp-slider`):** Synchronized range sliders (`1–10k Ω` / `0–50 V/A`) in the Inspector re-solve and animate the schematic, Heatmap, Power Table, and V–I Graph live on `input` while committing a single Undo snapshot on `change`.
 
 ### F. Learning Lab & Clickable Self-Test Suite
 - **Course Circuit Library:** 12 prebuilt DC & AC circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series, AC Voltage Divider, AC Current Parallel, Out-of-Phase AC Sources, and the 24 V 8-Resistor Current Division Puzzle).
@@ -135,3 +137,6 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 
 12. **How does the V–I & Waveform Graph work for DC vs. AC circuits?**
     > For DC circuits, `renderGraph` plots the linear $V$–$I$ characteristic ($I = V/R$ or source load line) and highlights the operating point $(V_{\text{op}}, I_{\text{op}})$. For AC circuits, it plots 2 cycles of $v(t) = \sqrt{2}V_{\text{rms}}\sin(2\pi f t + \theta_V)$ and $i(t) = \sqrt{2}I_{\text{rms}}\sin(2\pi f t + \theta_I)$, or switches to a $v(t)$ vs. $i(t)$ Lissajous curve.
+
+13. **How do the Voltage Heatmap and Live Inspector Sliders work?**
+    > `voltageToHeatmapColor` maps each node's solved voltage magnitude (`0..Vmax`) onto a blue-to-red gradient and scales resistor `shadowBlur` by $P / P_{\max}$ ($P = I^2 R$). Meanwhile, `#comp-slider` updates `comp.value` with `commitHistory = false` and re-runs `solveCircuit` on every `input` event, committing one clean Undo snapshot on `change`.

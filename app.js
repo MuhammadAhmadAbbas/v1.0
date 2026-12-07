@@ -40,6 +40,7 @@
   const demoStepsBody = document.getElementById("demo-steps-body");
   const btnDemoPlay = document.getElementById("btn-demo-play");
   const btnPulseMode = document.getElementById("btn-pulse-mode");
+  const btnHeatmap = document.getElementById("btn-heatmap");
 
   // --------------------------------------------------------------------------
   // Course Circuit Library (8 Prebuilt Circuits)
@@ -328,10 +329,19 @@
 
     let html = `<p><strong>${comp.label}</strong> (${comp.type.replace(/_/g, " ")})</p>`;
     if (unit) {
+      const isRes = comp.type === "resistor";
+      const sMin = isRes ? 1 : 0;
+      const sMax = isRes
+        ? Math.max(10000, Math.ceil(comp.value))
+        : Math.max(50, Math.ceil(Math.abs(comp.value)));
+      const sStep = isRes ? 1 : comp.type.includes("current") ? 0.1 : 0.5;
+      const sVal = Math.max(sMin, Math.min(sMax, comp.value));
+
       html += `
         <div class="field">
           <label for="comp-value">${unit}</label>
           <input id="comp-value" type="number" step="any" value="${comp.value}" />
+          <input id="comp-slider" type="range" min="${sMin}" max="${sMax}" step="${sStep}" value="${sVal}" />
         </div>
       `;
     }
@@ -374,12 +384,39 @@
     inspectorContent.innerHTML = html;
 
     const valInput = document.getElementById("comp-value");
+    const sliderInput = document.getElementById("comp-slider");
+
     if (valInput) {
       valInput.addEventListener("change", () => {
         const parsed = parseFloat(valInput.value);
         if (!Number.isNaN(parsed)) {
-          editor.updateSelectedValue(parsed);
+          const wasRunning = Boolean(editor.state.lastSolution);
+          if (sliderInput) {
+            if (parsed > parseFloat(sliderInput.max)) sliderInput.max = String(Math.ceil(parsed));
+            sliderInput.value = String(parsed);
+          }
+          editor.updateSelectedValue(parsed, true);
+          if (wasRunning) runSimulation();
         }
+      });
+    }
+
+    if (sliderInput) {
+      sliderInput.addEventListener("input", () => {
+        const parsed = parseFloat(sliderInput.value);
+        if (Number.isNaN(parsed)) return;
+        if (valInput) valInput.value = String(parsed);
+        const wasRunning = Boolean(editor.state.lastSolution);
+        editor.updateSelectedValue(parsed, false);
+        if (wasRunning) runSimulation();
+      });
+
+      sliderInput.addEventListener("change", () => {
+        const parsed = parseFloat(sliderInput.value);
+        if (Number.isNaN(parsed)) return;
+        const wasRunning = Boolean(editor.state.lastSolution);
+        editor.updateSelectedValue(parsed, true);
+        if (wasRunning) runSimulation();
       });
     }
 
@@ -1159,6 +1196,16 @@
   }
 
   document.getElementById("btn-run").addEventListener("click", runSimulation);
+
+  btnHeatmap.addEventListener("click", () => {
+    editor.state.heatmapMode = !editor.state.heatmapMode;
+    btnHeatmap.classList.toggle("btn-primary", editor.state.heatmapMode);
+    if (editor.state.heatmapMode && (!editor.state.lastSolution || editor.state.lastSolution.error)) {
+      runSimulation();
+    } else {
+      editor.render();
+    }
+  });
 
   btnPulseMode.addEventListener("click", () => {
     editor.state.demoMode = !editor.state.demoMode;
