@@ -39,13 +39,15 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 5. **Floating / Disconnected Nodes:** Runs BFS from `GND` (`0`) over conducting components to catch disconnected islands, and flags non-ground nodes with degree `1` (dangling open circuits / open-circuited current sources).
 6. **Singularity & `NaN` Guards:** Rejects pivots `< 1e-12` and checks `Number.isFinite` on all outputs.
 
-### C. Interactive Infinite HTML5 Canvas Editor (`editor.js`, `renderer.js`)
-- **Infinite Grid & HiDPI:** Unbounded integer grid `(x, y)` (including negative coordinates); `renderer.js` computes `minGx..maxGx` and `minGy..maxGy` from `state.camera` and renders crisp lines/dots across the visible viewport using `window.devicePixelRatio`.
-- **Zoom & Pan:**
+### C. Interactive Infinite HTML5 Canvas & EDA Studio UI (`editor.js`, `renderer.js`, `index.html`, `style.css`)
+- **Infinite CAD Grid & HiDPI:** Unbounded integer grid `(x, y)` with minor gridlines, 5-cell major gridlines, faint `(0, 0)` origin crosshair, centered empty-canvas hint, and crisp `window.devicePixelRatio` rendering across `minGx..maxGx`, `minGy..maxGy`.
+- **Zoom, Pan & Floating HUD:**
   - Mouse-wheel zoom centered on the cursor (`0.4x` to `3.0x`).
-  - Topbar **Zoom Out (`−`)**, live percentage badge (`100%`), **Zoom In (`+`)**, and **Reset** buttons.
+  - Topbar zoom controls + floating bottom-right glassmorphic **Zoom HUD** (`− | 100% | + | Reset`).
   - Panning via **Middle-Mouse drag**, **`Space` + Left-Click drag**, or the **Pan Canvas** tool.
   - `screenToWorld(sx, sy)` and `worldToScreen(wx, wy)` keep hit-testing and grid snapping accurate at any zoom level.
+- **EDA Studio Layout, Status Bar & Toasts:**
+  - Grouped top toolbar (**History**, **Zoom**, **File**, **Simulations**, **Lab & Help**), icon-enhanced component palette with color accents and shortcut badges, `28px` bottom **Status Bar** (live `(x, y)` coordinates, active tool, angle, solver badge), **KPI Summary Tiles** (`Nodes`, `Total Power`, `Mode`), and auto-fading **Toast Notifications** (`showToast`).
 - **Editing & History:**
   - Click-to-place on grid edges or dots; drag with **Wire** tool for L-shaped orthogonal wires.
   - `R` rotates placement by `90°` (and flips polarity on selected polarized components).
@@ -80,7 +82,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 - **Course Circuit Library:** 12 prebuilt DC & AC circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series, AC Voltage Divider, AC Current Parallel, Out-of-Phase AC Sources, and the 24 V 8-Resistor Current Division Puzzle).
 - **Check My Answer Mode:** Verifies user-calculated node voltages or resistor currents within `1%` tolerance (`✅ Correct` / `❌ Try Again`).
 - **Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
-- **V–I & Waveform Graph Tab (`renderGraph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC 2-cycle time-domain $v(t)$ & $i(t)$ waveforms and $V$–$I$ Lissajous curves.
+- **V–I & Waveform Graph Tab + Full-Screen Overlay (`renderGraphTo`, `#btn-vi-graph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC 2-cycle time-domain $v(t)$ & $i(t)$ waveforms and $V$–$I$ Lissajous curves in either the Learning Lab tab or the full-screen `#graph-fullscreen-modal` overlay.
 - **Clickable Self-Test Suite (`tests.js`):** 14 hand-calculated DC & AC circuits and error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`. Clicking any test row in the table loads that circuit onto the grid and simulates it live.
 
 ---

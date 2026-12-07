@@ -16,6 +16,25 @@
   const btnUndo = document.getElementById("btn-undo");
   const btnRedo = document.getElementById("btn-redo");
   const zoomLabel = document.getElementById("zoom-label");
+  const hudZoomLabel = document.getElementById("hud-zoom-label");
+  const statusCoords = document.getElementById("status-coords");
+  const statusTool = document.getElementById("status-tool");
+  const statusAngle = document.getElementById("status-angle");
+  const statusSolver = document.getElementById("status-solver");
+  const toastContainer = document.getElementById("toast-container");
+
+  function showToast(message, type = "info") {
+    if (!toastContainer) return;
+    const el = document.createElement("div");
+    el.className = `toast ${type}`;
+    el.textContent = message;
+    toastContainer.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
+    setTimeout(() => {
+      el.classList.remove("show");
+      setTimeout(() => el.remove(), 220);
+    }, 2500);
+  }
   const fileLoadInput = document.getElementById("file-load-json");
 
   // Learning Lab elements
@@ -41,6 +60,12 @@
   const btnDemoPlay = document.getElementById("btn-demo-play");
   const btnPulseMode = document.getElementById("btn-pulse-mode");
   const btnHeatmap = document.getElementById("btn-heatmap");
+  const btnViGraph = document.getElementById("btn-vi-graph");
+  const graphFsModal = document.getElementById("graph-fullscreen-modal");
+  const graphFsCanvas = document.getElementById("graph-fs-canvas");
+  const graphFsBranchSelect = document.getElementById("graph-fs-branch-select");
+  const graphFsAcMode = document.getElementById("graph-fs-ac-mode");
+  const graphFsReadout = document.getElementById("graph-fs-readout");
 
   // --------------------------------------------------------------------------
   // Course Circuit Library (8 Prebuilt Circuits)
@@ -278,9 +303,15 @@
     },
     onOrientationChange: (deg) => {
       orientationLabel.textContent = `${deg}°`;
+      statusAngle.textContent = `Angle: ${deg}°`;
     },
     onCameraChange: (cam) => {
-      zoomLabel.textContent = `${Math.round(cam.zoom * 100)}%`;
+      const pct = `${Math.round(cam.zoom * 100)}%`;
+      zoomLabel.textContent = pct;
+      hudZoomLabel.textContent = pct;
+    },
+    onHoverCoords: (coords) => {
+      statusCoords.textContent = coords ? `Grid: (${coords.gx}, ${coords.gy})` : "Grid: (—, —)";
     },
     onLiveSwitchToggle: () => {
       runSimulation();
@@ -303,6 +334,8 @@
     for (const el of toolList.querySelectorAll(".tool-btn")) {
       el.classList.toggle("active", el === btn);
     }
+    const labelSpan = btn.querySelector(".tool-left span");
+    statusTool.textContent = `Tool: ${labelSpan ? labelSpan.textContent : btn.dataset.tool}`;
   });
 
   // --------------------------------------------------------------------------
@@ -690,7 +723,23 @@
           </div>`
         : "";
 
+    const modeLabel = result.isAC ? `AC ${result.frequency} Hz` : "DC";
+
     resultsContent.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi-tile">
+          <span class="kpi-label">Nodes</span>
+          <span class="kpi-value">${result.nodeVoltages.length}</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Total Power</span>
+          <span class="kpi-value">${formatPower(powerInfo.totalSupplied)}</span>
+        </div>
+        <div class="kpi-tile">
+          <span class="kpi-label">Mode</span>
+          <span class="kpi-value">${modeLabel}</span>
+        </div>
+      </div>
       <div class="result-group">
         <h3>Node Voltages</h3>
         <table class="result-table">
@@ -785,15 +834,27 @@
     }
 
     graphAcModeRow.hidden = !result.isAC;
+    graphFsBranchSelect.innerHTML = graphBranchSelect.innerHTML;
+    graphFsBranchSelect.value = graphBranchSelect.value;
+    graphFsAcMode.hidden = !result.isAC;
+    graphFsAcMode.value = graphAcMode.value;
   }
 
   function renderGraph() {
-    const W = 280;
-    const H = 210;
+    renderGraphTo(graphCanvas, graphReadout, 280, 210);
+    if (!graphFsModal.hidden) {
+      const box = graphFsCanvas.parentElement.getBoundingClientRect();
+      const fw = Math.max(320, Math.floor(box.width));
+      const fh = Math.max(240, Math.floor(box.height));
+      renderGraphTo(graphFsCanvas, graphFsReadout, fw, fh);
+    }
+  }
+
+  function renderGraphTo(targetCanvas, targetReadout, W, H) {
     const dpr = window.devicePixelRatio || 1;
-    graphCanvas.width = Math.round(W * dpr);
-    graphCanvas.height = Math.round(H * dpr);
-    const ctx = graphCanvas.getContext("2d");
+    targetCanvas.width = Math.round(W * dpr);
+    targetCanvas.height = Math.round(H * dpr);
+    const ctx = targetCanvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     // Background
@@ -803,10 +864,10 @@
     const sol = editor.state.lastSolution;
     if (!sol || sol.error || !graphBranchSelect.value) {
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "12px Inter, system-ui, sans-serif";
+      ctx.font = "13px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Run a circuit to view graph", W / 2, H / 2);
-      graphReadout.textContent = "Run a circuit to plot V–I characteristics or AC waveforms.";
+      targetReadout.textContent = "Run a circuit to plot V–I characteristics or AC waveforms.";
       return;
     }
 
@@ -815,7 +876,7 @@
     );
     if (!comp) return;
 
-    const pad = { l: 40, r: 14, t: 24, b: 26 };
+    const pad = { l: W > 420 ? 58 : 40, r: 20, t: 28, b: 30 };
     const pw = W - pad.l - pad.r;
     const ph = H - pad.t - pad.b;
     const cx = pad.l + pw / 2;
@@ -923,7 +984,7 @@
       ctx.textAlign = "left";
       ctx.fillText(`DC V–I: ${comp.label}  ● Op. Point`, pad.l, 14);
 
-      graphReadout.innerHTML = `<strong>${comp.label}</strong> Operating Point: <strong>${vOp.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(iOp)}</strong>`;
+      targetReadout.innerHTML = `<strong>${comp.label}</strong> Operating Point: <strong>${vOp.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(iOp)}</strong>`;
       return;
     }
 
@@ -1031,11 +1092,25 @@
       ctx.fillText(`AC V–I Lissajous: ${comp.label} (Δθ = ${deltaDeg.toFixed(1)}°)`, pad.l, 14);
     }
 
-    graphReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong> · Δθ=${deltaDeg.toFixed(1)}°`;
+    targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong> · Δθ=${deltaDeg.toFixed(1)}°`;
   }
 
-  graphBranchSelect.addEventListener("change", renderGraph);
-  graphAcMode.addEventListener("change", renderGraph);
+  graphBranchSelect.addEventListener("change", () => {
+    graphFsBranchSelect.value = graphBranchSelect.value;
+    renderGraph();
+  });
+  graphAcMode.addEventListener("change", () => {
+    graphFsAcMode.value = graphAcMode.value;
+    renderGraph();
+  });
+  graphFsBranchSelect.addEventListener("change", () => {
+    graphBranchSelect.value = graphFsBranchSelect.value;
+    renderGraph();
+  });
+  graphFsAcMode.addEventListener("change", () => {
+    graphAcMode.value = graphFsAcMode.value;
+    renderGraph();
+  });
 
   function renderSolverMath(result) {
     if (!result || result.error) {
@@ -1107,7 +1182,8 @@
     if (!spec) return;
     editor.loadCircuitSpec(spec);
     quizFeedback.innerHTML = "";
-    runSimulation();
+    runSimulation(true);
+    showToast(`Loaded ${spec.name}`, "success");
   });
 
   quizType.addEventListener("change", () => {
@@ -1170,15 +1246,33 @@
   document.getElementById("btn-zoom-in").addEventListener("click", () => editor.zoomIn());
   document.getElementById("btn-zoom-out").addEventListener("click", () => editor.zoomOut());
   document.getElementById("btn-zoom-reset").addEventListener("click", () => editor.resetView());
+  document.getElementById("btn-hud-zoom-in").addEventListener("click", () => editor.zoomIn());
+  document.getElementById("btn-hud-zoom-out").addEventListener("click", () => editor.zoomOut());
+  document.getElementById("btn-hud-zoom-reset").addEventListener("click", () => editor.resetView());
 
   function syncPulseButtonUI() {
     btnPulseMode.classList.toggle("btn-primary", Boolean(editor.state.demoMode));
   }
 
-  function runSimulation() {
+  function runSimulation(silentToast = false) {
     const result = window.CircuitSolver.solveCircuit(editor.state.edges, editor.state.grounds);
     editor.setSolution(result);
     renderResults(result);
+    statusSolver.className = "status-badge";
+    if (result.error) {
+      statusSolver.classList.add("err");
+      statusSolver.textContent = "Error";
+      if (!silentToast) showToast("Circuit validation error", "error");
+    } else {
+      statusSolver.classList.add("ok");
+      statusSolver.textContent = result.isAC ? `AC ${result.frequency} Hz Solved` : "DC Solved";
+      if (!silentToast) {
+        showToast(
+          result.isAC ? `Circuit solved (AC ${result.frequency} Hz)` : "Circuit solved (DC)",
+          "success"
+        );
+      }
+    }
     if (!result.error && editor.state.demoMode && !result.isAC) {
       demoStepsCard.hidden = false;
       renderDemoSteps(0, result);
@@ -1192,10 +1286,12 @@
     editor.setSolution(null);
     probeTooltip.hidden = true;
     demoStepsCard.hidden = true;
+    statusSolver.className = "status-badge";
+    statusSolver.textContent = "Ready";
     renderGraph();
   }
 
-  document.getElementById("btn-run").addEventListener("click", runSimulation);
+  document.getElementById("btn-run").addEventListener("click", () => runSimulation(false));
 
   btnHeatmap.addEventListener("click", () => {
     editor.state.heatmapMode = !editor.state.heatmapMode;
@@ -1205,6 +1301,31 @@
     } else {
       editor.render();
     }
+  });
+
+  function setViGraphOpen(open) {
+    if (open) {
+      const topbarRect = document.querySelector(".topbar").getBoundingClientRect();
+      graphFsModal.style.top = `${Math.ceil(topbarRect.bottom)}px`;
+      graphFsModal.hidden = false;
+      btnViGraph.classList.add("btn-primary");
+      if (!editor.state.lastSolution || editor.state.lastSolution.error) {
+        runSimulation();
+      } else {
+        renderGraph();
+      }
+    } else {
+      graphFsModal.hidden = true;
+      btnViGraph.classList.remove("btn-primary");
+    }
+  }
+
+  btnViGraph.addEventListener("click", () => {
+    setViGraphOpen(graphFsModal.hidden);
+  });
+
+  document.getElementById("btn-close-vi-graph").addEventListener("click", () => {
+    setViGraphOpen(false);
   });
 
   btnPulseMode.addEventListener("click", () => {
@@ -1234,6 +1355,8 @@
     syncPulseButtonUI();
     probeTooltip.hidden = true;
     demoStepsCard.hidden = true;
+    statusSolver.className = "status-badge";
+    statusSolver.textContent = "Ready";
     resultsContent.innerHTML = `<p class="muted">Build a circuit with a Ground and click <strong>Run</strong>.</p>`;
     mathContent.innerHTML = `<p class="muted">Run a circuit to inspect the live MNA matrix equation <code>A · x = z</code> and step-by-step solution.</p>`;
     quizTarget.innerHTML = "";
@@ -1442,9 +1565,15 @@
 
   window.addEventListener("keydown", (e) => {
     const tag = document.activeElement?.tagName;
-    if (e.key === "Escape" && !helpModal.hidden) {
-      helpModal.hidden = true;
-      return;
+    if (e.key === "Escape") {
+      if (!helpModal.hidden) {
+        helpModal.hidden = true;
+        return;
+      }
+      if (!graphFsModal.hidden) {
+        setViGraphOpen(false);
+        return;
+      }
     }
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
@@ -1465,6 +1594,11 @@
 
   window.addEventListener("resize", () => {
     editor.render();
+    if (!graphFsModal.hidden) {
+      const topbarRect = document.querySelector(".topbar").getBoundingClientRect();
+      graphFsModal.style.top = `${Math.ceil(topbarRect.bottom)}px`;
+      renderGraph();
+    }
   });
 
   let lastTestReport = null;
@@ -1507,7 +1641,8 @@
     editor.loadTestCircuit(item.circuit);
     quizFeedback.innerHTML = "";
     probeTooltip.hidden = true;
-    runSimulation();
+    runSimulation(true);
+    showToast(`Loaded Test #${idx + 1}`, "info");
   });
 
   // Save JSON
@@ -1519,6 +1654,7 @@
     a.download = "circuit.json";
     a.click();
     URL.revokeObjectURL(url);
+    showToast("Saved circuit.json", "success");
   });
 
   // Load JSON
@@ -1534,8 +1670,10 @@
       try {
         editor.loadFromJSON(String(reader.result));
         resultsContent.innerHTML = `<p class="muted">Circuit loaded from <strong>${file.name}</strong>. Click <strong>Run</strong>.</p>`;
+        showToast(`Loaded ${file.name}`, "success");
       } catch (err) {
         resultsContent.innerHTML = `<div class="error-box">Failed to load JSON: ${err.message}</div>`;
+        showToast("Failed to load JSON", "error");
       }
     };
     reader.readAsText(file);
@@ -1545,5 +1683,6 @@
   // Export PNG
   document.getElementById("btn-export-png").addEventListener("click", () => {
     window.CircuitRenderer.exportPNG(canvas, "circuit-schematic.png");
+    showToast("Exported circuit-schematic.png", "success");
   });
 })();

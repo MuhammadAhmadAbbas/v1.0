@@ -28,8 +28,12 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Phase 3 | 3.3 Clickable 14-Circuit DC & AC Self-Test Suite | `tests.js`, `index.html`, `style.css`, `editor.js`, `app.js` |
 | Phase 3 | 3.4 Prebuilt AC Example Circuits in Course Library | `editor.js`, `app.js` |
 | Phase 3 | 3.5 V–I & Waveform Graph Tab (DC V–I & AC Time-Domain / Lissajous) | `index.html`, `style.css`, `app.js` |
+| Phase 3 | 3.6 Full-Screen V–I & Waveform Graph Toggle Overlay | `index.html`, `style.css`, `app.js` |
 | Phase 4 | 4.1 UI Polish, Help Modal & Edge-Case Review | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
 | Phase 4 | 4.2 Viva & Teacher Presentation Guides | `solver.js`, `index.html`, `style.css`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
+| Phase 4 | 4.3 Professional EDA Toolbar, Icon Palette & Typography | `index.html`, `style.css` |
+| Phase 4 | 4.4 CAD Engineering Grid, Floating Zoom HUD & Status Bar | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
+| Phase 4 | 4.5 Simulation KPI Tiles, Toast Notifications & Responsive Polish | `index.html`, `style.css`, `app.js` |
 
 ---
 
@@ -236,6 +240,13 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > Add a "V–I & Waveform Graph" tab inside the Learning Lab panel (using an HTML5 <canvas> with the same dark-mode engineering theme) so users can analyze graphs for both DC and AC circuits...
 - **Outcome:** Added the **V–I & Graph** tab (`#graph-canvas`, `#graph-branch-select`, `#graph-ac-mode`) plotting DC linear $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ marker, AC 2-cycle $v(t)$ & $i(t)$ waveforms, and AC $V$–$I$ Lissajous curves with live updates on run, selection, or switch toggle.
 
+### 3.6 Full-Screen V–I & Waveform Graph Toggle Overlay
+- **Goal:** Add a top-bar **V–I Graph** toggle button opening a full-screen graph overlay when selected and closing it when unselected.
+- **Context / Files:** `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Update index.html, style.css, and app.js to add a top-bar V–I Graph toggle button (#btn-vi-graph) that opens the V–I & Waveform Graph across the whole screen (full-screen overlay) when selected, and hides/disables it when unselected...
+- **Outcome:** Added `#btn-vi-graph` and `#graph-fullscreen-modal` below `.topbar` with synchronized branch/AC-mode selectors and responsive `renderGraphTo` HiDPI rendering.
+
 ---
 
 ## Phase 4: UI Polish, Documentation & Viva Preparation
@@ -253,6 +264,27 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 - **Prompt:**
   > read my solver.js file and prepare me for my 10-minute viva... / now with reference to the webpade we developed explain each and every component of the website all functions so that i can explain all the features to my teacher
 - **Outcome:** Produced a structured viva walkthrough of `solver.js` (Union-Find node merging, MNA stamping, Gauss-Jordan partial pivoting, validation, and 5 Q&As) plus a full component-by-component and function-by-function presentation guide across all files.
+
+### 4.3 Professional EDA Toolbar, Icon Palette & Typography
+- **Goal:** Redesign the UI into a grouped dark-mode EDA studio interface with SVG component icons and tabular engineering typography.
+- **Context / Files:** `index.html`, `style.css`
+- **Prompt:**
+  > Redesign index.html and style.css into a cohesive, international-grade dark-mode EDA studio interface: Grouped Top Toolbar, Icon-Enhanced Component Palette, Engineering Typography & Custom Scrollbars...
+- **Outcome:** Grouped the top bar into pill containers (History, Zoom, File, Simulations, Lab/Help), added inline SVG icons + color accents + shortcut badges to all 13 palette tools, and applied `tabular-nums` and custom dark scrollbars.
+
+### 4.4 CAD Engineering Grid, Floating Zoom HUD & Status Bar
+- **Goal:** Add CAD-style spatial cues (major/minor grid, origin crosshair, empty hint, floating Zoom HUD, and bottom status bar).
+- **Context / Files:** `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js`
+- **Prompt:**
+  > Upgrade the canvas workspace in index.html, style.css, renderer.js, editor.js, and app.js with CAD-style spatial cues: Major/Minor Engineering Grid, Floating Canvas Zoom HUD, Bottom Status Bar...
+- **Outcome:** Added 5-cell major gridlines, `(0, 0)` origin crosshair, and empty-canvas hint in `renderer.js`, a floating glassmorphic `.canvas-zoom-hud`, and a `28px` `.statusbar` showing live `(x, y)` grid coordinates, active tool, angle, and solver status.
+
+### 4.5 Simulation KPI Tiles, Toast Notifications & Responsive Polish
+- **Goal:** Add simulation KPI summary tiles, auto-fading toast notifications, active glow states, and laptop breakpoints.
+- **Context / Files:** `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Polish the feedback and results experience in index.html, style.css, and app.js: KPI Summary Tiles, Non-Intrusive Toast Notifications, Smooth Panel & Button Transitions...
+- **Outcome:** Added 3-tile `.kpi-grid` (`Nodes`, `Total Power`, `Mode`) above results, `showToast` notifications (`2.5 s`), `focus-visible` rings, active button glows, and `1280px`/`1020px` responsive breakpoints.
 
 ---
 

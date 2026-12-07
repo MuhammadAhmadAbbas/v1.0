@@ -481,6 +481,11 @@
 
       state.hoverNode = dot;
       state.hoverEdge = dot && state.tool === "wire" ? null : findNearestEdge(px, py);
+      if (callbacks.onHoverCoords) {
+        const gx = Math.round((px - CONFIG.padding) / CONFIG.cellSize);
+        const gy = Math.round((py - CONFIG.padding) / CONFIG.cellSize);
+        callbacks.onHoverCoords({ gx, gy });
+      }
       if (callbacks.onHoverProbe) {
         const edgeForProbe = findNearestEdge(px, py);
         callbacks.onHoverProbe({
@@ -531,6 +536,7 @@
     canvas.addEventListener("mouseleave", () => {
       state.hoverEdge = null;
       state.hoverNode = null;
+      if (callbacks.onHoverCoords) callbacks.onHoverCoords(null);
       if (callbacks.onHoverProbe) callbacks.onHoverProbe(null);
       global.CircuitRenderer.render(canvas, state, CONFIG);
     });

@@ -389,23 +389,61 @@
     const minGy = Math.floor((worldMinY - padding) / cellSize) - 1;
     const maxGy = Math.ceil((worldMaxY - padding) / cellSize) + 1;
 
-    // 2. Subtle engineering grid lines across visible viewport
-    ctx.strokeStyle = COLORS.gridLine;
+    // 2. Major / Minor engineering grid lines + faint origin (0,0) crosshair
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.24)";
     ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
     ctx.beginPath();
     for (let x = minGx; x <= maxGx; x++) {
+      if (x % 5 === 0) continue;
       const p1 = toPx(x, minGy);
       const p2 = toPx(x, maxGy);
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
     }
     for (let y = minGy; y <= maxGy; y++) {
+      if (y % 5 === 0) continue;
       const p1 = toPx(minGx, y);
       const p2 = toPx(maxGx, y);
       ctx.moveTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
     }
     ctx.stroke();
+
+    // Major gridlines every 5 cells
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+    ctx.lineWidth = 1.35 / Math.max(0.5, cam.zoom);
+    ctx.beginPath();
+    for (let x = minGx; x <= maxGx; x++) {
+      if (x % 5 !== 0) continue;
+      const p1 = toPx(x, minGy);
+      const p2 = toPx(x, maxGy);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+    }
+    for (let y = minGy; y <= maxGy; y++) {
+      if (y % 5 !== 0) continue;
+      const p1 = toPx(minGx, y);
+      const p2 = toPx(maxGx, y);
+      ctx.moveTo(p1.x, p1.y);
+      ctx.lineTo(p2.x, p2.y);
+    }
+    ctx.stroke();
+
+    // Faint origin (0, 0) crosshair
+    const orig = toPx(0, 0);
+    ctx.save();
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.lineWidth = 1.5 / Math.max(0.5, cam.zoom);
+    ctx.beginPath();
+    ctx.moveTo(orig.x - 10, orig.y);
+    ctx.lineTo(orig.x + 10, orig.y);
+    ctx.moveTo(orig.x, orig.y - 10);
+    ctx.lineTo(orig.x, orig.y + 10);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+    ctx.font = "600 9px Inter, system-ui, sans-serif";
+    ctx.fillText("0,0", orig.x + 6, orig.y + 11);
+    ctx.restore();
 
     // 3. Orthogonal wire drag preview OR hover edge preview
     if (state.wirePreview && state.wirePreview.length > 0) {
@@ -692,6 +730,20 @@
     }
 
     ctx.restore(); // Restore camera transform
+
+    if (state.edges.size === 0 && state.grounds.size === 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(148, 163, 184, 0.52)";
+      ctx.font = "500 13px Inter, system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(
+        "Click an edge to place · Drag with Wire · Load from Learning Lab",
+        logicalWidth / 2,
+        logicalHeight / 2
+      );
+      ctx.restore();
+    }
 
     if (heatmapActive) {
       drawHeatmapLegend(ctx, vMax, logicalHeight);
