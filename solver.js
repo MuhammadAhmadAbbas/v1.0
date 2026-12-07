@@ -647,8 +647,149 @@
     return res ? res.map((v) => v.re) : null;
   }
 
+  /**
+   * Compute Thevenin & Norton equivalent + Maximum Power Transfer for a chosen Load Resistor R_L.
+   *
+   * @param {Map<string, Object>} edges
+   * @param {Set<string>} grounds
+   * @param {string} loadLabel  Label of the chosen resistor (e.g. "R2")
+   */
+  function computeTheveninNorton(edges, grounds, loadLabel) {
+    if (!loadLabel) {
+      return { error: "Please select which resistor is your Load Resistor (RL) first." };
+    }
+
+    let loadKey = null;
+    let loadComp = null;
+    for (const [k, comp] of edges.entries()) {
+      if (comp.label === loadLabel && comp.type === "resistor") {
+        loadKey = k;
+        loadComp = comp;
+        break;
+      }
+    }
+    if (!loadComp) {
+      return { error: `Load Resistor "${loadLabel}" was not found in the circuit.` };
+    }
+
+    // 1. Solve original circuit for current P_L
+    const baseRes = solveCircuit(edges, grounds);
+    if (baseRes.error) return { error: baseRes.error };
+
+    const loadBranch = baseRes.branchCurrents.find((b) => b.label === loadLabel);
+    const iLoadMag = loadBranch ? (loadBranch.mag ?? Math.abs(loadBranch.current)) : 0;
+    const pLoad = iLoadMag * iLoadMag * loadComp.value;
+
+    // 2. Open-Circuit Voltage V_th (replace R_L with 1e12 Ω probe so series branches stay connected)
+    const ocEdges = new Map();
+    for (const [k, comp] of edges.entries()) {
+      ocEdges.set(k, k === loadKey ? { ...comp, value: 1e12 } : { ...comp });
+    }
+    const ocRes = solveCircuit(ocEdges, grounds);
+    if (ocRes.error) return { error: ocRes.error };
+
+    const ocNodeInfo = new Map();
+    for (const nv of ocRes.nodeVoltages) {
+      ocNodeInfo.set(nv.name, c(nv.re ?? nv.voltage, nv.im || 0));
+    }
+    const v1 = ocNodeInfo.get(ocRes.nodeMap.get(loadComp.n1)) || c(0, 0);
+    const v2 = ocNodeInfo.get(ocRes.nodeMap.get(loadComp.n2)) || c(0, 0);
+    const vThPh = cSub(v1, v2);
+    const vThMag = cAbs(vThPh);
+    const vThSigned = ocRes.isAC ? vThMag : vThPh.re;
+
+    // 3. Short-Circuit Current I_N (replace R_L with 0 V ideal ammeter)
+    const scEdges = new Map();
+    for (const [k, comp] of edges.entries()) {
+      scEdges.set(
+        k,
+        k === loadKey
+          ? { ...comp, type: "ammeter", value: 0, label: "__TH_AMM__" }
+          : { ...comp }
+      );
+    }
+    const scRes = solveCircuit(scEdges, grounds);
+
+    if (scRes.error) {
+      // Ideal voltage source directly across R_L => R_th = 0 Ω, I_N = ∞
+      if (/shorted|parallel/i.test(scRes.error)) {
+        return {
+          isAC: baseRes.isAC,
+          frequency: baseRes.frequency,
+          loadLabel,
+          rLoad: loadComp.value,
+          pLoad,
+          iLoadMag,
+          vTh: vThSigned,
+          vThMag,
+          vThPhaseDeg: cPhaseDeg(vThPh),
+          iN: Infinity,
+          iNMag: Infinity,
+          iNPhaseDeg: 0,
+          rTh: 0,
+          pMax: Infinity,
+          isIdealVoltagePort: true,
+          isMatched: false,
+        };
+      }
+      return { error: scRes.error };
+    }
+
+    const ammBranch = scRes.branchCurrents.find((b) => b.label === "__TH_AMM__");
+    const iNPh = c(
+      ammBranch ? ammBranch.re ?? ammBranch.current : 0,
+      ammBranch ? ammBranch.im || 0 : 0
+    );
+    const iNMag = cAbs(iNPh);
+    const iNSigned = baseRes.isAC ? iNMag : iNPh.re;
+
+    if (iNMag < 1e-12) {
+      return {
+        isAC: baseRes.isAC,
+        frequency: baseRes.frequency,
+        loadLabel,
+        rLoad: loadComp.value,
+        pLoad,
+        iLoadMag,
+        vTh: vThSigned,
+        vThMag,
+        vThPhaseDeg: cPhaseDeg(vThPh),
+        iN: 0,
+        iNMag: 0,
+        iNPhaseDeg: 0,
+        rTh: Infinity,
+        pMax: 0,
+        isOpenPort: true,
+        isMatched: false,
+      };
+    }
+
+    const rTh = vThMag / iNMag;
+    const pMax = (vThMag * vThMag) / (4 * rTh);
+    const isMatched = Math.abs(loadComp.value - rTh) / Math.max(rTh, 1e-9) < 0.01;
+
+    return {
+      isAC: baseRes.isAC,
+      frequency: baseRes.frequency,
+      loadLabel,
+      rLoad: loadComp.value,
+      pLoad,
+      iLoadMag,
+      vTh: vThSigned,
+      vThMag,
+      vThPhaseDeg: cPhaseDeg(vThPh),
+      iN: iNSigned,
+      iNMag,
+      iNPhaseDeg: cPhaseDeg(iNPh),
+      rTh,
+      pMax,
+      isMatched,
+    };
+  }
+
   global.CircuitSolver = {
     solveCircuit,
+    computeTheveninNorton,
     gaussianElimination,
     gaussianEliminationComplex,
   };

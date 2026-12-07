@@ -61,11 +61,16 @@
   const btnPulseMode = document.getElementById("btn-pulse-mode");
   const btnHeatmap = document.getElementById("btn-heatmap");
   const btnViGraph = document.getElementById("btn-vi-graph");
+  const btnFocus = document.getElementById("btn-focus");
+  const workspaceEl = document.querySelector(".workspace");
   const graphFsModal = document.getElementById("graph-fullscreen-modal");
   const graphFsCanvas = document.getElementById("graph-fs-canvas");
   const graphFsBranchSelect = document.getElementById("graph-fs-branch-select");
   const graphFsAcMode = document.getElementById("graph-fs-ac-mode");
   const graphFsReadout = document.getElementById("graph-fs-readout");
+  const theveninRlSelect = document.getElementById("thevenin-rl-select");
+  const theveninResult = document.getElementById("thevenin-result");
+  const theveninCanvas = document.getElementById("thevenin-canvas");
 
   // --------------------------------------------------------------------------
   // Course Circuit Library (8 Prebuilt Circuits)
@@ -289,6 +294,7 @@
   const editor = window.CircuitEditor.createEditor(canvas, {
     onSelectionChange: (comp) => {
       renderInspector(comp);
+      syncTheveninSelect();
       if (comp && editor.state.lastSolution && !editor.state.lastSolution.error) {
         const opt = Array.from(graphBranchSelect.options).find((o) => o.value === comp.label);
         if (opt) {
@@ -307,7 +313,7 @@
     },
     onCameraChange: (cam) => {
       const pct = `${Math.round(cam.zoom * 100)}%`;
-      zoomLabel.textContent = pct;
+      if (zoomLabel) zoomLabel.textContent = pct;
       hudZoomLabel.textContent = pct;
     },
     onHoverCoords: (coords) => {
@@ -334,7 +340,7 @@
     for (const el of toolList.querySelectorAll(".tool-btn")) {
       el.classList.toggle("active", el === btn);
     }
-    const labelSpan = btn.querySelector(".tool-left span");
+    const labelSpan = btn.querySelector("span");
     statusTool.textContent = `Tool: ${labelSpan ? labelSpan.textContent : btn.dataset.tool}`;
   });
 
@@ -411,6 +417,9 @@
     if (comp.type === "switch") {
       html += `<button id="btn-toggle-sw" class="btn btn-primary" type="button">Toggle Switch</button>`;
     }
+    if (comp.type === "resistor") {
+      html += `<button id="btn-use-as-rl" class="btn" type="button">Use as R<sub>L</sub> → Thevenin</button>`;
+    }
     html += `<button id="btn-del-comp" class="btn btn-danger" type="button">Delete</button>`;
     html += `</div>`;
 
@@ -481,6 +490,19 @@
     const toggleSwBtn = document.getElementById("btn-toggle-sw");
     if (toggleSwBtn) {
       toggleSwBtn.addEventListener("click", () => editor.toggleSelectedSwitch());
+    }
+
+    const useAsRlBtn = document.getElementById("btn-use-as-rl");
+    if (useAsRlBtn) {
+      useAsRlBtn.addEventListener("click", () => {
+        syncTheveninSelect();
+        theveninRlSelect.value = comp.label;
+        if (learningPanel.classList.contains("learning-collapsed")) {
+          toggleLearningPanel();
+        }
+        activateLearningTab("thevenin");
+        runTheveninAnalysis();
+      });
     }
 
     document.getElementById("btn-del-comp").addEventListener("click", () => {
@@ -772,6 +794,7 @@
     syncQuizTargets(result);
     renderSolverMath(result);
     syncGraphBranches(result);
+    syncTheveninSelect();
     renderGraph();
   }
 
@@ -1154,6 +1177,222 @@
   }
 
   // --------------------------------------------------------------------------
+  // Thevenin / Norton Equivalent & Maximum Power Transfer Analyzer
+  // --------------------------------------------------------------------------
+  function syncTheveninSelect() {
+    const prev = theveninRlSelect.value;
+    theveninRlSelect.innerHTML = `<option value="">— Choose Load Resistor (RL) —</option>`;
+    for (const comp of editor.state.edges.values()) {
+      if (comp.type !== "resistor") continue;
+      const opt = document.createElement("option");
+      opt.value = comp.label;
+      opt.textContent = `${comp.label} (${comp.value} Ω)`;
+      theveninRlSelect.appendChild(opt);
+    }
+    if (prev && Array.from(theveninRlSelect.options).some((o) => o.value === prev)) {
+      theveninRlSelect.value = prev;
+    } else {
+      theveninRlSelect.value = "";
+    }
+  }
+
+  function renderMaxPowerCurve(th) {
+    if (!th || th.error || th.isIdealVoltagePort || th.isOpenPort || !Number.isFinite(th.rTh)) {
+      theveninCanvas.hidden = true;
+      return;
+    }
+
+    theveninCanvas.hidden = false;
+    const W = 280;
+    const H = 190;
+    const dpr = window.devicePixelRatio || 1;
+    theveninCanvas.width = Math.round(W * dpr);
+    theveninCanvas.height = Math.round(H * dpr);
+    const ctx = theveninCanvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.fillStyle = "#0f172a";
+    ctx.fillRect(0, 0, W, H);
+
+    const pad = { l: 44, r: 14, t: 24, b: 26 };
+    const pw = W - pad.l - pad.r;
+    const ph = H - pad.t - pad.b;
+
+    const rMax = Math.max(3 * th.rTh, th.rLoad * 1.15, 1);
+    const pPeak = Math.max(th.pMax, 1e-12);
+
+    const toX = (r) => pad.l + (r / rMax) * pw;
+    const toY = (p) => pad.t + ph - (p / (pPeak * 1.15)) * ph;
+
+    // Gridlines
+    ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i <= 4; i++) {
+      const gx = pad.l + (pw * i) / 4;
+      const gy = pad.t + (ph * i) / 4;
+      ctx.moveTo(gx, pad.t);
+      ctx.lineTo(gx, pad.t + ph);
+      ctx.moveTo(pad.l, gy);
+      ctx.lineTo(pad.l + pw, gy);
+    }
+    ctx.stroke();
+
+    // Axes
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(pad.l, pad.t);
+    ctx.lineTo(pad.l, pad.t + ph);
+    ctx.lineTo(pad.l + pw, pad.t + ph);
+    ctx.stroke();
+
+    // P_L(R) curve
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    const steps = 140;
+    for (let i = 0; i <= steps; i++) {
+      const r = (rMax * i) / steps;
+      const p = (th.vThMag * th.vThMag * r) / Math.pow(th.rTh + r, 2);
+      const px = toX(r);
+      const py = toY(p);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // Peak marker (R_th, P_max)
+    const pkX = toX(th.rTh);
+    const pkY = toY(th.pMax);
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.55)";
+    ctx.beginPath();
+    ctx.moveTo(pkX, pad.t + ph);
+    ctx.lineTo(pkX, pkY);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.shadowColor = "#34d399";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#34d399";
+    ctx.beginPath();
+    ctx.arc(pkX, pkY, 4.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Operating point (R_L, P_L)
+    const opX = toX(th.rLoad);
+    const opY = toY(th.pLoad);
+    ctx.save();
+    ctx.shadowColor = "#fde047";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = "#fde047";
+    ctx.beginPath();
+    ctx.arc(opX, opY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // Labels & legend
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "10px Inter, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("0Ω", pad.l, pad.t + ph + 14);
+    ctx.fillText(`${th.rTh.toFixed(1)}Ω`, pkX, pad.t + ph + 14);
+    ctx.fillText(`${rMax.toFixed(0)}Ω`, pad.l + pw - 10, pad.t + ph + 14);
+    ctx.textAlign = "right";
+    ctx.fillText(formatPower(pPeak), pad.l - 4, pkY + 3);
+
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#34d399";
+    ctx.fillText("● Pmax (Rth)", pad.l, 13);
+    ctx.fillStyle = "#fde047";
+    ctx.fillText("● Your RL", pad.l + 92, 13);
+  }
+
+  function runTheveninAnalysis() {
+    const loadLabel = theveninRlSelect.value;
+    if (!loadLabel) {
+      theveninResult.innerHTML = `<div class="error-box">Please select which resistor is your Load Resistor (<strong>R<sub>L</sub></strong>) first.</div>`;
+      theveninCanvas.hidden = true;
+      showToast("Please choose a Load Resistor (RL) first", "error");
+      return;
+    }
+
+    const th = window.CircuitSolver.computeTheveninNorton(
+      editor.state.edges,
+      editor.state.grounds,
+      loadLabel
+    );
+
+    if (th.error) {
+      theveninResult.innerHTML = `<div class="error-box">${th.error}</div>`;
+      theveninCanvas.hidden = true;
+      return;
+    }
+
+    const vStr = th.isAC
+      ? `${th.vThMag.toFixed(4)} V ∠ ${th.vThPhaseDeg.toFixed(2)}°`
+      : `${th.vTh.toFixed(4)} V`;
+    const iNStr = !Number.isFinite(th.iNMag)
+      ? "∞ A (Ideal Voltage Port)"
+      : th.isAC
+      ? `${formatCurrentSmart(th.iNMag)} ∠ ${th.iNPhaseDeg.toFixed(2)}°`
+      : formatCurrentSmart(th.iN);
+    const rThStr = !Number.isFinite(th.rTh) ? "∞ Ω (Open Port)" : `${th.rTh.toFixed(4)} Ω`;
+    const pMaxStr = !Number.isFinite(th.pMax) ? "∞ W" : formatPower(th.pMax);
+
+    let note = "";
+    if (th.isIdealVoltagePort) {
+      note = `<div class="muted" style="margin-top:6px;">An ideal voltage source is directly across <strong>${th.loadLabel}</strong>, so R<sub>th</sub> = 0 Ω and short-circuit current is unbounded.</div>`;
+    } else if (th.isOpenPort) {
+      note = `<div class="muted" style="margin-top:6px;">Port across <strong>${th.loadLabel}</strong> has zero short-circuit current (open/balanced port).</div>`;
+    } else {
+      note = th.isMatched
+        ? `<div class="quiz-pass" style="margin-top:6px;">✅ Maximum Power Transfer matched (R<sub>L</sub> ≈ R<sub>th</sub>)!</div>`
+        : `<div class="muted" style="margin-top:6px;">Set <strong>${th.loadLabel} = ${th.rTh.toFixed(2)} Ω</strong> to achieve P<sub>max</sub>.</div>`;
+    }
+
+    theveninResult.innerHTML = `
+      <div class="thevenin-grid">
+        <div class="thevenin-card">
+          <strong>Thevenin Equivalent</strong>
+          <div>V<sub>th</sub>: ${vStr}</div>
+          <div>R<sub>th</sub>: ${rThStr}</div>
+        </div>
+        <div class="thevenin-card">
+          <strong>Norton Equivalent</strong>
+          <div>I<sub>N</sub>: ${iNStr}</div>
+          <div>R<sub>N</sub>: ${rThStr}</div>
+        </div>
+      </div>
+      <div class="power-summary">
+        <div>Selected Load: <strong>${th.loadLabel} = ${th.rLoad} Ω</strong></div>
+        <div>Current P<sub>L</sub>: <strong>${formatPower(th.pLoad)}</strong></div>
+        <div>Max Power P<sub>max</sub>: <span class="power-ok">${pMaxStr}</span></div>
+      </div>
+      ${note}
+    `;
+
+    renderMaxPowerCurve(th);
+    showToast(`Computed Thevenin/Norton for ${loadLabel}`, "success");
+  }
+
+  document.getElementById("btn-compute-thevenin").addEventListener("click", runTheveninAnalysis);
+
+  function activateLearningTab(tabName) {
+    const targetId = `tab-${tabName}`;
+    for (const b of document.querySelectorAll(".tab-btn")) {
+      b.classList.toggle("active", b.dataset.tab === tabName);
+    }
+    for (const p of document.querySelectorAll(".tab-pane")) {
+      p.classList.toggle("active", p.id === targetId);
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // Learning Lab Interactions (Collapse, Tabs, Library Load, Check My Answer)
   // --------------------------------------------------------------------------
   function toggleLearningPanel() {
@@ -1167,13 +1406,8 @@
 
   for (const tabBtn of document.querySelectorAll(".tab-btn")) {
     tabBtn.addEventListener("click", () => {
-      const targetId = `tab-${tabBtn.dataset.tab}`;
-      for (const b of document.querySelectorAll(".tab-btn")) {
-        b.classList.toggle("active", b === tabBtn);
-      }
-      for (const p of document.querySelectorAll(".tab-pane")) {
-        p.classList.toggle("active", p.id === targetId);
-      }
+      activateLearningTab(tabBtn.dataset.tab);
+      if (tabBtn.dataset.tab === "thevenin") syncTheveninSelect();
     });
   }
 
@@ -1237,15 +1471,44 @@
     }
   });
 
+  // Topbar Dropdowns (File ▾ & Tools ▾ with click-outside-to-close)
+  function closeAllDropdowns() {
+    for (const menu of document.querySelectorAll(".dropdown-menu")) {
+      menu.hidden = true;
+    }
+    for (const tog of document.querySelectorAll(".dropdown-toggle")) {
+      tog.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  for (const tog of document.querySelectorAll(".dropdown-toggle")) {
+    tog.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const menu = tog.nextElementSibling;
+      const willOpen = menu.hidden;
+      closeAllDropdowns();
+      menu.hidden = !willOpen;
+      tog.setAttribute("aria-expanded", String(willOpen));
+    });
+  }
+
+  for (const item of document.querySelectorAll(".dropdown-item")) {
+    item.addEventListener("click", () => closeAllDropdowns());
+  }
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".dropdown")) closeAllDropdowns();
+  });
+
   // --------------------------------------------------------------------------
   // Topbar Actions
   // --------------------------------------------------------------------------
   btnUndo.addEventListener("click", () => editor.undo());
   btnRedo.addEventListener("click", () => editor.redo());
 
-  document.getElementById("btn-zoom-in").addEventListener("click", () => editor.zoomIn());
-  document.getElementById("btn-zoom-out").addEventListener("click", () => editor.zoomOut());
-  document.getElementById("btn-zoom-reset").addEventListener("click", () => editor.resetView());
+  document.getElementById("btn-zoom-in")?.addEventListener("click", () => editor.zoomIn());
+  document.getElementById("btn-zoom-out")?.addEventListener("click", () => editor.zoomOut());
+  document.getElementById("btn-zoom-reset")?.addEventListener("click", () => editor.resetView());
   document.getElementById("btn-hud-zoom-in").addEventListener("click", () => editor.zoomIn());
   document.getElementById("btn-hud-zoom-out").addEventListener("click", () => editor.zoomOut());
   document.getElementById("btn-hud-zoom-reset").addEventListener("click", () => editor.resetView());
@@ -1258,6 +1521,10 @@
     const result = window.CircuitSolver.solveCircuit(editor.state.edges, editor.state.grounds);
     editor.setSolution(result);
     renderResults(result);
+    if (learningPanel.classList.contains("learning-collapsed")) {
+      toggleLearningPanel();
+    }
+    activateLearningTab("results");
     statusSolver.className = "status-badge";
     if (result.error) {
       statusSolver.classList.add("err");
@@ -1324,6 +1591,14 @@
     setViGraphOpen(graphFsModal.hidden);
   });
 
+  function toggleFocusMode() {
+    const isFocus = workspaceEl.classList.toggle("focus-mode");
+    btnFocus.classList.toggle("btn-primary", isFocus);
+    editor.render();
+  }
+
+  btnFocus.addEventListener("click", toggleFocusMode);
+
   document.getElementById("btn-close-vi-graph").addEventListener("click", () => {
     setViGraphOpen(false);
   });
@@ -1362,6 +1637,9 @@
     quizTarget.innerHTML = "";
     quizFeedback.innerHTML = "";
     graphBranchSelect.innerHTML = "";
+    syncTheveninSelect();
+    theveninResult.innerHTML = `Choose a Load Resistor (R<sub>L</sub>) above and click <strong>Compute Thevenin / Norton</strong>.`;
+    theveninCanvas.hidden = true;
     renderGraph();
   });
 
@@ -1579,6 +1857,9 @@
 
     if (e.code === "Space") {
       e.preventDefault(); // Prevent page scroll while holding Space to pan
+    } else if (e.key.toLowerCase() === "f" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      toggleFocusMode();
     }
   });
 
@@ -1606,6 +1887,10 @@
   document.getElementById("btn-tests").addEventListener("click", () => {
     const report = window.CircuitTests.runAll();
     lastTestReport = report;
+    if (learningPanel.classList.contains("learning-collapsed")) {
+      toggleLearningPanel();
+    }
+    activateLearningTab("results");
     const rows = report.results
       .map(
         (r, idx) => `

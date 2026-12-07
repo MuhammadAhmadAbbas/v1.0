@@ -27,22 +27,6 @@
         <button id="btn-redo" class="btn" type="button" title="Redo (Ctrl+Y)" disabled>Redo</button>
       </div>
 
-      <!-- View / Zoom Group -->
-      <div class="toolbar-group" aria-label="Zoom">
-        <button id="btn-zoom-out" class="btn" type="button" title="Zoom Out">−</button>
-        <span id="zoom-label" class="zoom-badge">100%</span>
-        <button id="btn-zoom-in" class="btn" type="button" title="Zoom In">+</button>
-        <button id="btn-zoom-reset" class="btn" type="button" title="Reset View (100%)">Reset</button>
-      </div>
-
-      <!-- File / Export Group -->
-      <div class="toolbar-group" aria-label="File">
-        <button id="btn-save-json" class="btn" type="button" title="Save Circuit JSON">Save</button>
-        <button id="btn-load-json" class="btn" type="button" title="Load Circuit JSON">Load</button>
-        <input id="file-load-json" type="file" accept=".json,application/json" hidden />
-        <button id="btn-export-png" class="btn" type="button" title="Export Schematic PNG">PNG</button>
-      </div>
-
       <!-- Simulations Group -->
       <div class="toolbar-group toolbar-group-sim" aria-label="Simulation">
         <button id="btn-run" class="btn btn-primary" type="button" title="Run / Stop (Space)">▶ Run</button>
@@ -52,12 +36,29 @@
         <button id="btn-current-demo" class="btn" type="button" title="Simulate Current Division on Grid">Current Division</button>
       </div>
 
-      <!-- Lab & Help Group -->
-      <div class="toolbar-group" aria-label="Lab and Help">
-        <button id="btn-example" class="btn" type="button" title="Load Series Example">Example</button>
-        <button id="btn-clear" class="btn" type="button" title="Clear Canvas">Clear</button>
-        <button id="btn-tests" class="btn" type="button" title="Run 14 Self-Tests">Self-Tests</button>
-        <button id="btn-learning-toggle" class="btn" type="button" title="Toggle Learning Lab">Lab ▾</button>
+      <!-- File & Tools Dropdowns + Focus / Help -->
+      <div class="toolbar-group" aria-label="Menus and View">
+        <div class="dropdown">
+          <button id="btn-file-menu" class="btn dropdown-toggle" type="button" aria-expanded="false">File ▾</button>
+          <div class="dropdown-menu" hidden>
+            <button id="btn-save-json" class="dropdown-item" type="button">Save JSON</button>
+            <button id="btn-load-json" class="dropdown-item" type="button">Load JSON</button>
+            <button id="btn-export-png" class="dropdown-item" type="button">Export PNG</button>
+          </div>
+          <input id="file-load-json" type="file" accept=".json,application/json" hidden />
+        </div>
+
+        <div class="dropdown">
+          <button id="btn-tools-menu" class="btn dropdown-toggle" type="button" aria-expanded="false">Tools ▾</button>
+          <div class="dropdown-menu" hidden>
+            <button id="btn-example" class="dropdown-item" type="button">Load Series Example</button>
+            <button id="btn-tests" class="dropdown-item" type="button">Run Self-Tests (14)</button>
+            <button id="btn-learning-toggle" class="dropdown-item" type="button">Toggle Analysis &amp; Lab</button>
+            <button id="btn-clear" class="dropdown-item dropdown-danger" type="button">Clear Canvas</button>
+          </div>
+        </div>
+
+        <button id="btn-focus" class="btn" type="button" title="Focus Canvas (F)">Focus</button>
         <button id="btn-help" class="btn" type="button" title="Keyboard Shortcuts">?</button>
       </div>
     </div>
@@ -67,109 +68,75 @@
     <aside class="palette" aria-label="Component Tools">
       <h2>Components</h2>
       <div class="tool-list" id="tool-list">
-        <button class="tool-btn active" data-tool="select" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-7 1.5L9 20z"/></svg>
-            <span>Select / Edit</span>
-          </span>
-          <kbd>Click</kbd>
-        </button>
+        <div class="tool-section">
+          <div class="tool-section-title">Tools</div>
+          <div class="tool-grid-2">
+            <button class="tool-btn active" data-tool="select" type="button" title="Select / Edit (Click)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3l14 9-7 1.5L9 20z"/></svg>
+              <span>Select</span>
+            </button>
+            <button class="tool-btn" data-tool="pan" type="button" title="Pan Canvas (Space + Drag)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>
+              <span>Pan</span>
+            </button>
+            <button class="tool-btn accent-wire" data-tool="wire" type="button" title="Wire (Drag or Click)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="4" cy="12" r="2" fill="#cbd5e1"/><circle cx="20" cy="12" r="2" fill="#cbd5e1"/></svg>
+              <span>Wire</span>
+            </button>
+            <button class="tool-btn accent-delete" data-tool="delete" type="button" title="Delete (Del / Backspace)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>
+              <span>Delete</span>
+            </button>
+          </div>
+        </div>
 
-        <button class="tool-btn" data-tool="pan" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg>
-            <span>Pan Canvas</span>
-          </span>
-          <kbd>Space</kbd>
-        </button>
+        <div class="tool-section">
+          <div class="tool-section-title">Sources</div>
+          <div class="tool-grid-2">
+            <button class="tool-btn accent-source" data-tool="source" type="button" title="DC Voltage Source (Rotate: R)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><line x1="2" y1="12" x2="9" y2="12"/><line x1="9" y1="5" x2="9" y2="19"/><line x1="14" y1="8" x2="14" y2="16" stroke-width="2.8"/><line x1="14" y1="12" x2="22" y2="12"/></svg>
+              <span>DC V</span>
+            </button>
+            <button class="tool-btn accent-ac-source" data-tool="ac_source" type="button" title="AC Voltage Source (Rotate: R)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M7.5 12c1.2-3 2.8-3 4.5 0s3.3 3 4.5 0"/></svg>
+              <span>AC ~V</span>
+            </button>
+            <button class="tool-btn accent-current" data-tool="current_source" type="button" title="DC Current Source (Rotate: R)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M7 12h9M13 9l3 3-3 3"/></svg>
+              <span>DC I</span>
+            </button>
+            <button class="tool-btn accent-ac-current" data-tool="ac_current_source" type="button" title="AC Current Source (Rotate: R)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M7 9h9M13 7l3 2-3 2M7.5 15c1.2-2.2 2.8-2.2 4.5 0s3.3 2.2 4.5 0"/></svg>
+              <span>AC ~I</span>
+            </button>
+          </div>
+        </div>
 
-        <button class="tool-btn accent-wire" data-tool="wire" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2.2"><line x1="3" y1="12" x2="21" y2="12"/><circle cx="4" cy="12" r="2" fill="#cbd5e1"/><circle cx="20" cy="12" r="2" fill="#cbd5e1"/></svg>
-            <span>Wire</span>
-          </span>
-          <kbd>Drag</kbd>
-        </button>
-
-        <button class="tool-btn accent-resistor" data-tool="resistor" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M2 12h3l2-5 3 10 3-10 3 10 2-5h4" stroke-linejoin="round"/></svg>
-            <span>Resistor (Ω)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-source" data-tool="source" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2"><line x1="2" y1="12" x2="9" y2="12"/><line x1="9" y1="5" x2="9" y2="19"/><line x1="14" y1="8" x2="14" y2="16" stroke-width="2.8"/><line x1="14" y1="12" x2="22" y2="12"/></svg>
-            <span>DC Voltage (V)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-ac-source" data-tool="ac_source" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#fb7185" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M7.5 12c1.2-3 2.8-3 4.5 0s3.3 3 4.5 0"/></svg>
-            <span>AC Voltage (~V)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-current" data-tool="current_source" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#a78bfa" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M7 12h9M13 9l3 3-3 3"/></svg>
-            <span>DC Current (A)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-ac-current" data-tool="ac_current_source" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#c084fc" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M7 9h9M13 7l3 2-3 2M7.5 15c1.2-2.2 2.8-2.2 4.5 0s3.3 2.2 4.5 0"/></svg>
-            <span>AC Current (~A)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-ammeter" data-tool="ammeter" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><circle cx="12" cy="12" r="8"/><text x="12" y="15.5" text-anchor="middle" fill="#34d399" stroke="none" font-size="10" font-weight="700">A</text></svg>
-            <span>Ammeter (A)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-voltmeter" data-tool="voltmeter" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><circle cx="12" cy="12" r="8"/><text x="12" y="15.5" text-anchor="middle" fill="#60a5fa" stroke="none" font-size="10" font-weight="700">V</text></svg>
-            <span>Voltmeter (V)</span>
-          </span>
-          <kbd>R</kbd>
-        </button>
-
-        <button class="tool-btn accent-switch" data-tool="switch" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><line x1="2" y1="14" x2="8" y2="14"/><line x1="16" y1="14" x2="22" y2="14"/><line x1="8" y1="14" x2="15" y2="7"/><circle cx="8" cy="14" r="1.5" fill="#34d399"/><circle cx="16" cy="14" r="1.5" fill="#34d399"/></svg>
-            <span>Switch</span>
-          </span>
-          <kbd>Toggle</kbd>
-        </button>
-
-        <button class="tool-btn accent-ground" data-tool="ground" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2"><line x1="12" y1="4" x2="12" y2="12"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="8" y1="16" x2="16" y2="16"/><line x1="10" y1="20" x2="14" y2="20"/></svg>
-            <span>Ground (0V)</span>
-          </span>
-          <kbd>Dot</kbd>
-        </button>
-
-        <button class="tool-btn accent-delete" data-tool="delete" type="button">
-          <span class="tool-left">
-            <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>
-            <span>Delete</span>
-          </span>
-          <kbd>Del</kbd>
-        </button>
+        <div class="tool-section">
+          <div class="tool-section-title">Elements &amp; Meters</div>
+          <div class="tool-grid-2">
+            <button class="tool-btn accent-resistor" data-tool="resistor" type="button" title="Resistor (Rotate: R)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2"><path d="M2 12h3l2-5 3 10 3-10 3 10 2-5h4" stroke-linejoin="round"/></svg>
+              <span>Resistor</span>
+            </button>
+            <button class="tool-btn accent-switch" data-tool="switch" type="button" title="Switch (Click while running to toggle)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><line x1="2" y1="14" x2="8" y2="14"/><line x1="16" y1="14" x2="22" y2="14"/><line x1="8" y1="14" x2="15" y2="7"/><circle cx="8" cy="14" r="1.5" fill="#34d399"/><circle cx="16" cy="14" r="1.5" fill="#34d399"/></svg>
+              <span>Switch</span>
+            </button>
+            <button class="tool-btn accent-ground" data-tool="ground" type="button" title="Ground Reference (0V)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2"><line x1="12" y1="4" x2="12" y2="12"/><line x1="5" y1="12" x2="19" y2="12"/><line x1="8" y1="16" x2="16" y2="16"/><line x1="10" y1="20" x2="14" y2="20"/></svg>
+              <span>Ground</span>
+            </button>
+            <button class="tool-btn accent-ammeter" data-tool="ammeter" type="button" title="Ideal Ammeter (0 Ω, series)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2"><circle cx="12" cy="12" r="8"/><text x="12" y="15.5" text-anchor="middle" fill="#34d399" stroke="none" font-size="10" font-weight="700">A</text></svg>
+              <span>Ammeter</span>
+            </button>
+            <button class="tool-btn accent-voltmeter" data-tool="voltmeter" type="button" title="Ideal Voltmeter (∞ Ω, parallel)">
+              <svg class="tool-ico" viewBox="0 0 24 24" fill="none" stroke="#60a5fa" stroke-width="2"><circle cx="12" cy="12" r="8"/><text x="12" y="15.5" text-anchor="middle" fill="#60a5fa" stroke="none" font-size="10" font-weight="700">V</text></svg>
+              <span>Voltmeter</span>
+            </button>
+          </div>
+        </div>
       </div>
 
       <div class="orientation-pill">
@@ -208,27 +175,28 @@
         </div>
       </section>
 
-      <section class="card" id="results-card">
-        <h2>Simulation Results</h2>
-        <div id="results-content" class="muted">
-          Build a circuit with a Ground and click <strong>Run</strong>.
-        </div>
-      </section>
-
       <section class="card" id="learning-panel">
         <div class="card-header-row">
-          <h2>Learning Lab</h2>
+          <h2>Analysis &amp; Lab</h2>
           <button id="btn-collapse-learning" class="btn-icon" type="button" title="Collapse/Expand">−</button>
         </div>
 
         <div id="learning-body">
           <div class="tab-bar" role="tablist">
-            <button class="tab-btn active" data-tab="library" type="button">Library &amp; Quiz</button>
+            <button class="tab-btn active" data-tab="results" type="button">Results</button>
+            <button class="tab-btn" data-tab="library" type="button">Library &amp; Quiz</button>
             <button class="tab-btn" data-tab="math" type="button">Solver Math</button>
-            <button class="tab-btn" data-tab="graph" type="button">V–I &amp; Graph</button>
+            <button class="tab-btn" data-tab="graph" type="button">V–I Graph</button>
+            <button class="tab-btn" data-tab="thevenin" type="button">Thevenin</button>
           </div>
 
-          <div id="tab-library" class="tab-pane active">
+          <div id="tab-results" class="tab-pane active">
+            <div id="results-content" class="muted">
+              Build a circuit with a Ground and click <strong>Run</strong>.
+            </div>
+          </div>
+
+          <div id="tab-library" class="tab-pane">
             <div class="field">
               <label for="library-select">Course Circuit Library</label>
               <div class="inline-row">
@@ -287,6 +255,22 @@
               Run a circuit to plot V–I characteristics or AC waveforms.
             </div>
           </div>
+
+          <div id="tab-thevenin" class="tab-pane">
+            <div class="field">
+              <label for="thevenin-rl-select">Select Load Resistor (R<sub>L</sub>)</label>
+              <select id="thevenin-rl-select">
+                <option value="">— Choose Load Resistor (RL) —</option>
+              </select>
+            </div>
+            <button id="btn-compute-thevenin" class="btn btn-primary" type="button" style="width:100%; margin-bottom:10px;">
+              Compute Thevenin / Norton
+            </button>
+            <div id="thevenin-result" class="muted">
+              Choose a Load Resistor (R<sub>L</sub>) above and click <strong>Compute Thevenin / Norton</strong>.
+            </div>
+            <canvas id="thevenin-canvas" width="280" height="190" hidden aria-label="Maximum Power Transfer Curve"></canvas>
+          </div>
         </div>
       </section>
     </aside>
@@ -343,6 +327,7 @@
           <tr><td><kbd>Ctrl+Y</kbd> / <kbd>Ctrl+Shift+Z</kbd></td><td>Redo</td></tr>
           <tr><td><strong>Drag (Wire tool)</strong></td><td>Draw orthogonal wires between grid dots</td></tr>
           <tr><td><strong>Click Switch (Running)</strong></td><td>Toggle Open/Closed &amp; re-solve live</td></tr>
+          <tr><td><kbd>F</kbd></td><td>Toggle Focus Canvas mode (hide/show sidebars)</td></tr>
           <tr><td><kbd>Esc</kbd></td><td>Close dialog / full-screen graph</td></tr>
         </tbody>
       </table>

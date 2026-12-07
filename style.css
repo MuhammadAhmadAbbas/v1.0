@@ -113,6 +113,54 @@ body {
   border-color: rgba(56, 189, 248, 0.25);
 }
 
+.dropdown {
+  position: relative;
+  display: inline-block;
+}
+
+.dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 185px;
+  padding: 5px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border-bright);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dropdown-menu[hidden] {
+  display: none;
+}
+
+.dropdown-item {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.dropdown-item:hover {
+  background: var(--surface-alt);
+  color: var(--primary);
+}
+
+.dropdown-danger:hover {
+  background: rgba(239, 68, 68, 0.16);
+  color: #fca5a5;
+}
+
 .zoom-badge {
   font-size: 0.76rem;
   font-weight: 700;
@@ -189,6 +237,19 @@ body {
   align-items: start;
 }
 
+.workspace.focus-mode {
+  grid-template-columns: 1fr;
+}
+
+.workspace.focus-mode .palette,
+.workspace.focus-mode .sidebar {
+  display: none;
+}
+
+.workspace.focus-mode #circuit-canvas {
+  max-width: 1080px;
+}
+
 .palette,
 .card,
 .canvas-panel {
@@ -208,36 +269,51 @@ body {
   color: var(--muted);
 }
 
-/* Icon-Enhanced Component Palette */
+/* Icon-Enhanced 2-Column Categorized Component Palette */
 .tool-list {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+.tool-section-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+
+.tool-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 5px;
 }
 
 .tool-btn {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-start;
+  gap: 6px;
   text-align: left;
-  padding: 7px 9px;
+  padding: 7px 7px;
   border-radius: 7px;
   border: 1px solid var(--border);
   border-left: 3px solid var(--border-bright);
   background: var(--surface-alt);
   color: var(--text);
-  font-size: 0.82rem;
+  font-size: 0.77rem;
   font-weight: 500;
   cursor: pointer;
+  min-width: 0;
   transition: background 0.12s, border-color 0.12s, transform 0.08s;
 }
 
-.tool-left {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
+.tool-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tool-ico {
@@ -539,10 +615,52 @@ body {
 }
 
 .tab-bar {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   margin-bottom: 12px;
+}
+
+.tab-bar .tab-btn {
+  flex: 1 1 auto;
+  text-align: center;
+  white-space: nowrap;
+}
+
+#thevenin-canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin-top: 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: #0f172a;
+}
+
+#thevenin-canvas[hidden] {
+  display: none;
+}
+
+.thevenin-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.thevenin-card {
+  background: #0b1222;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 9px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.thevenin-card strong {
+  display: block;
+  color: var(--primary);
+  margin-bottom: 2px;
 }
 
 .tab-btn {

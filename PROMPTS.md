@@ -29,11 +29,15 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Phase 3 | 3.4 Prebuilt AC Example Circuits in Course Library | `editor.js`, `app.js` |
 | Phase 3 | 3.5 V–I & Waveform Graph Tab (DC V–I & AC Time-Domain / Lissajous) | `index.html`, `style.css`, `app.js` |
 | Phase 3 | 3.6 Full-Screen V–I & Waveform Graph Toggle Overlay | `index.html`, `style.css`, `app.js` |
+| Phase 3 | 3.7 Thevenin / Norton Equivalent & Maximum Power Transfer Analyzer | `solver.js`, `index.html`, `style.css`, `app.js` |
 | Phase 4 | 4.1 UI Polish, Help Modal & Edge-Case Review | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
 | Phase 4 | 4.2 Viva & Teacher Presentation Guides | `solver.js`, `index.html`, `style.css`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
 | Phase 4 | 4.3 Professional EDA Toolbar, Icon Palette & Typography | `index.html`, `style.css` |
 | Phase 4 | 4.4 CAD Engineering Grid, Floating Zoom HUD & Status Bar | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
 | Phase 4 | 4.5 Simulation KPI Tiles, Toast Notifications & Responsive Polish | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.6 Compact 2-Column Categorized Palette & Focus Canvas Mode | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.7 Unified Right Sidebar (Pinned Inspector + 5-Tab Panel) | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.8 Single-Row Top Toolbar with File ▾ & Tools ▾ Dropdowns | `index.html`, `style.css`, `app.js` |
 
 ---
 
@@ -247,6 +251,13 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > Update index.html, style.css, and app.js to add a top-bar V–I Graph toggle button (#btn-vi-graph) that opens the V–I & Waveform Graph across the whole screen (full-screen overlay) when selected, and hides/disables it when unselected...
 - **Outcome:** Added `#btn-vi-graph` and `#graph-fullscreen-modal` below `.topbar` with synchronized branch/AC-mode selectors and responsive `renderGraphTo` HiDPI rendering.
 
+### 3.7 Thevenin / Norton Equivalent & Maximum Power Transfer Analyzer
+- **Goal:** Compute Thevenin ($V_{\text{th}}, R_{\text{th}}$), Norton ($I_{\text{N}}, R_{\text{N}}$), and Maximum Power Transfer ($P_{\max}$) with explicit user selection of the Load Resistor ($R_L$).
+- **Context / Files:** `solver.js`, `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Add a Thevenin / Norton Equivalent & Maximum Power Transfer analyzer to the Learning Lab (and Resistor Inspector) where the user must choose the Load Resistor (RL) first before forming the equivalent circuit...
+- **Outcome:** Added `computeTheveninNorton` in `solver.js` (`1e12 Ω` open-circuit probe for $V_{\text{th}}$, `0 V` ammeter for $I_{\text{N}}$, ideal-voltage-port `R_th = 0 Ω` handling), `#thevenin-rl-select` + **Use as $R_L$ → Thevenin** in the Inspector, and `renderMaxPowerCurve` plotting $P_L(R)$ from $0$ to $3 R_{\text{th}}$ with peak and operating-point markers.
+
 ---
 
 ## Phase 4: UI Polish, Documentation & Viva Preparation
@@ -286,6 +297,27 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
   > Polish the feedback and results experience in index.html, style.css, and app.js: KPI Summary Tiles, Non-Intrusive Toast Notifications, Smooth Panel & Button Transitions...
 - **Outcome:** Added 3-tile `.kpi-grid` (`Nodes`, `Total Power`, `Mode`) above results, `showToast` notifications (`2.5 s`), `focus-visible` rings, active button glows, and `1280px`/`1020px` responsive breakpoints.
 
+### 4.6 Compact 2-Column Categorized Palette & Focus Canvas Mode
+- **Goal:** Group the 13 palette tools into a compact 2-column grid and add a distraction-free Focus Canvas (`F`) mode.
+- **Context / Files:** `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Update index.html, style.css, and app.js to organize the left component palette into compact categorized sections with a 2-column icon+label grid... Add a Focus Canvas (F) toggle button in the top bar that collapses both sidebars...
+- **Outcome:** Grouped `#tool-list` into **Tools**, **Sources**, and **Elements & Meters** using `.tool-grid-2`, added `#btn-focus` and `F` shortcut toggling `.workspace.focus-mode`, and documented `F` in `#help-modal`.
+
+### 4.7 Unified Right Sidebar (Pinned Inspector + 5-Tab Panel)
+- **Goal:** Eliminate vertical sidebar scrolling by uniting Simulation Results and Learning Lab into one 5-tab panel below a pinned Inspector.
+- **Context / Files:** `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Refactor the right sidebar in index.html, style.css, and app.js so Inspector stays pinned at the top and Simulation Results + Learning Lab share a single 5-tab workspace (Results, Library & Quiz, Solver Math, V–I Graph, Thevenin)...
+- **Outcome:** Merged `#results-card` into `#learning-panel` (**Analysis & Lab**) with 5 tabs (`Results`, `Library & Quiz`, `Solver Math`, `V–I Graph`, `Thevenin`) and auto-switching on **Run**, **Self-Tests**, and **Use as $R_L$ → Thevenin**.
+
+### 4.8 Single-Row Top Toolbar with `File ▾` & `Tools ▾` Dropdowns
+- **Goal:** Fit all primary actions on a single horizontal row using clean dropdown menus for secondary File and Tools actions.
+- **Context / Files:** `index.html`, `style.css`, `app.js`
+- **Prompt:**
+  > Streamline .topbar in index.html, style.css, and app.js so all primary actions fit on one clean horizontal row on standard laptop screens: keep Undo / Redo, ▶ Run, Pulse Flow, Heatmap, V–I Graph, and Current Division directly visible, and group Save JSON, Load JSON, Export PNG under a File ▾ dropdown and Load Series Example, Run Self-Tests, Clear under a Tools ▾ dropdown...
+- **Outcome:** Added `.dropdown` menus (`#btn-file-menu`, `#btn-tools-menu`) with click-outside-to-close in `app.js` and removed duplicate topbar zoom controls (kept in `.canvas-zoom-hud`).
+
 ---
 
 ## Project Requirements Verification
@@ -302,5 +334,6 @@ A clean, phase-wise log of all project prompts, outcomes, and verified requireme
 | Real-time logarithmic DC flow, AC oscillation, Pulse/Badge Current Division & Voltage Heatmap/Thermal Glow | ✅ | `renderer.js` (`computeEdgeFlows`, `computePulseSchedule`, `voltageToHeatmapColor`), `app.js` |
 | Live Inspector Sliders + Instant Re-Solve without Undo flooding | ✅ | `editor.js` (`updateSelectedValue`), `app.js` (`#comp-slider`), `style.css` |
 | Learning Lab (12-circuit DC/AC Library, 1% Check My Answer, Live MNA Matrix, V–I & Waveform Graph) | ✅ | `index.html`, `style.css`, `editor.js`, `app.js` |
+| Thevenin / Norton Equivalent & Max Power Transfer Curve (with explicit $R_L$ selection) | ✅ | `solver.js` (`computeTheveninNorton`), `app.js` (`renderMaxPowerCurve`) |
 | Power Table ($P = \text{Re}(\tilde{V}\tilde{I}^*)$, 0.00% conservation check) & Hover Probe tooltip | ✅ | `app.js` (`buildPowerAnalysis`, `handleHoverProbe`), `renderer.js`, `editor.js` |
 | Clickable 14-circuit DC & AC Self-Test Suite (click any row to load & simulate) | ✅ | `tests.js` (`CircuitTests.runAll`), `editor.js`, `app.js` |

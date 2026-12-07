@@ -47,7 +47,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
   - Panning via **Middle-Mouse drag**, **`Space` + Left-Click drag**, or the **Pan Canvas** tool.
   - `screenToWorld(sx, sy)` and `worldToScreen(wx, wy)` keep hit-testing and grid snapping accurate at any zoom level.
 - **EDA Studio Layout, Status Bar & Toasts:**
-  - Grouped top toolbar (**History**, **Zoom**, **File**, **Simulations**, **Lab & Help**), icon-enhanced component palette with color accents and shortcut badges, `28px` bottom **Status Bar** (live `(x, y)` coordinates, active tool, angle, solver badge), **KPI Summary Tiles** (`Nodes`, `Total Power`, `Mode`), and auto-fading **Toast Notifications** (`showToast`).
+  - Single-row top toolbar with **`File ▾`** (`Save JSON`, `Load JSON`, `Export PNG`) and **`Tools ▾`** (`Load Series Example`, `Run Self-Tests`, `Toggle Analysis & Lab`, `Clear Canvas`) dropdowns, **Focus (`F`)** mode, 2-column categorized icon palette (**Tools**, **Sources**, **Elements & Meters**), unified **Pinned Inspector + 5-Tab Analysis & Lab** (`Results`, `Library & Quiz`, `Solver Math`, `V–I Graph`, `Thevenin`), `28px` bottom **Status Bar**, **KPI Summary Tiles**, and auto-fading **Toast Notifications** (`showToast`).
 - **Editing & History:**
   - Click-to-place on grid edges or dots; drag with **Wire** tool for L-shaped orthogonal wires.
   - `R` rotates placement by `90°` (and flips polarity on selected polarized components).
@@ -83,6 +83,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 - **Check My Answer Mode:** Verifies user-calculated node voltages or resistor currents within `1%` tolerance (`✅ Correct` / `❌ Try Again`).
 - **Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
 - **V–I & Waveform Graph Tab + Full-Screen Overlay (`renderGraphTo`, `#btn-vi-graph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC 2-cycle time-domain $v(t)$ & $i(t)$ waveforms and $V$–$I$ Lissajous curves in either the Learning Lab tab or the full-screen `#graph-fullscreen-modal` overlay.
+- **Thevenin / Norton & Max Power Transfer (`computeTheveninNorton`, `renderMaxPowerCurve`):** Requires explicit Load Resistor ($R_L$) selection via `#thevenin-rl-select` or **Use as $R_L$ → Thevenin** in the Resistor Inspector, solves $V_{\text{th}}$ (`1e12 Ω` probe) and $I_{\text{N}}$ (`0 V` ammeter), computes $R_{\text{th}}$ and $P_{\max}$, and plots $P_L(R)$ from $0$ to $3 R_{\text{th}}$.
 - **Clickable Self-Test Suite (`tests.js`):** 14 hand-calculated DC & AC circuits and error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`. Clicking any test row in the table loads that circuit onto the grid and simulates it live.
 
 ---
@@ -142,3 +143,27 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 
 13. **How do the Voltage Heatmap and Live Inspector Sliders work?**
     > `voltageToHeatmapColor` maps each node's solved voltage magnitude (`0..Vmax`) onto a blue-to-red gradient and scales resistor `shadowBlur` by $P / P_{\max}$ ($P = I^2 R$). Meanwhile, `#comp-slider` updates `comp.value` with `commitHistory = false` and re-runs `solveCircuit` on every `input` event, committing one clean Undo snapshot on `change`.
+
+14. **How does the Thevenin / Norton analyzer compute $V_{\text{th}}$, $I_{\text{N}}$, and $R_{\text{th}}$?**
+    > After the user explicitly selects Load Resistor $R_L$, `computeTheveninNorton` runs `solveCircuit` twice: first replacing $R_L$ with a `1e12 Ω` open-circuit probe to measure $V_{\text{th}} = V(n_1) - V(n_2)$, and second replacing $R_L$ with a `0 V` ideal ammeter to measure $I_{\text{N}} = I_{\text{sc}}$. Then $R_{\text{th}} = |V_{\text{th}}| / |I_{\text{N}}|$ and $P_{\max} = |V_{\text{th}}|^2 / (4 R_{\text{th}})$.
+
+---
+
+## 4. Simple Glossary of Web & Engineering Terms (Beginner-Friendly)
+
+If someone is new to HTML, CSS, and web development, here is what each term in this project means in plain English:
+
+- **UI (User Interface):** Everything the user sees and clicks on the screen—buttons, dropdowns, sliders, tables, and the drawing canvas.
+- **EUI / EDA UI (Engineering / Electronic Design Automation User Interface):** A specialized UI designed for engineers and circuit designers (like CircuitLab or KiCad), featuring dark mode, schematic grids, zoom/pan, and live measurement readouts.
+- **HTML (`index.html`):** The skeleton of the webpage. It creates the buttons, panels, dropdowns, and the `<canvas>` box, without styling or logic.
+- **CSS (`style.css`):** The visual styling of the webpage—colors, dark-mode theme, spacing, borders, animations, and how panels arrange on desktop vs. laptop screens.
+- **JavaScript / JS (`solver.js`, `renderer.js`, `editor.js`, `app.js`):** The programming language that runs inside the browser to make the page interactive—handling mouse clicks, solving circuit math, and drawing animations.
+- **DOM (Document Object Model):** The live tree of HTML elements inside the browser that JavaScript reads and updates (e.g., changing a button's color or filling in the Results table).
+- **HTML5 `<canvas>`:** A drawable pixel area in HTML where JavaScript draws the infinite grid, resistors, sources, graphs, and moving glowing current dots at 60 frames per second.
+- **HiDPI / `devicePixelRatio`:** High-resolution screen scaling (used on Retina/4K displays) so lines and text on the canvas look razor-sharp instead of blurry.
+- **JSON (JavaScript Object Notation):** A lightweight text format (`.json`) used here to save/load circuits and store Undo/Redo snapshots.
+- **KPI Tiles:** Small summary cards at the top of Results showing key numbers at a glance (**Nodes**, **Total Power**, **Mode**).
+- **Toast Notification:** A small pop-up pill message (bottom-right) that briefly confirms an action (like `"Saved circuit.json"`) and fades away automatically.
+- **MNA (Modified Nodal Analysis):** The circuit-solving math method that writes KCL equations ($G \cdot V = I$) plus extra rows/columns for ideal voltage sources and ammeters.
+- **Phasor:** A complex number (`magnitude ∠ angle°`) used in AC analysis to represent both the size and phase shift of a sine wave.
+- **Union-Find & BFS:** Graph algorithms used in `solver.js`—Union-Find merges wire segments into single electrical nodes, and BFS (Breadth-First Search) checks that every component connects to Ground.
