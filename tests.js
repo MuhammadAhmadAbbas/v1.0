@@ -28,7 +28,23 @@
       });
     };
 
-    return { edges, grounds, add };
+    const addOpAmp = (nPlus, nMinus, nOut, label = "U1") => {
+      const key = `opamp|${label}`;
+      edges.set(key, {
+        id: key,
+        type: "opamp",
+        n1: nPlus,
+        n2: nOut,
+        nPlus,
+        nMinus,
+        nOut,
+        orientation: 0,
+        value: 1e6,
+        label,
+      });
+    };
+
+    return { edges, grounds, add, addOpAmp };
   }
 
   function approx(actual, expected, tol = TOL) {
@@ -520,6 +536,137 @@
             circuit: snapshot(c),
             expected: "Error preventing mixed DC & AC sources",
             simulated: res.error ? `ERROR: ${res.error}` : "Solved unexpectedly (no error)",
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 15. Op-Amp Inverting Amplifier (Vin=2V, Rin=1kΩ, Rf=5kΩ -> Vout=-10V)
+      // ----------------------------------------------------------------------
+      {
+        name: "15. Op-Amp Inverting Amplifier (Vout = -10.00V)",
+        run() {
+          const c = makeCircuit();
+          c.add("source", "0,1", "0,2", 2, "V1");
+          c.add("resistor", "0,1", "1,1", 1000, "Rin");
+          c.addOpAmp("1,2", "1,1", "2,1", "U1");
+          c.add("wire", "0,2", "1,2");
+          c.add("wire", "1,1", "1,0");
+          c.add("resistor", "1,0", "2,0", 5000, "Rf");
+          c.add("wire", "2,0", "2,1");
+          c.grounds.add("0,2");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const vOut = getNodeVoltage(res, "2,1");
+          const vMinus = getNodeVoltage(res, "1,1");
+          const pass = !res.error && approx(vOut, -10.0, 1e-4) && approx(vMinus, 0.0, 1e-4);
+
+          return {
+            pass,
+            circuit: snapshot(c),
+            expected: "Vout = -10.0000V, V(-) = 0.0000V",
+            simulated: res.error
+              ? `ERROR: ${res.error}`
+              : `Vout = ${vOut?.toFixed(4)}V, V(-) = ${vMinus?.toFixed(4)}V`,
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 16. Op-Amp Non-Inverting Amplifier (Vin=2V, R1=1kΩ, Rf=2kΩ -> Vout=+6V)
+      // ----------------------------------------------------------------------
+      {
+        name: "16. Op-Amp Non-Inverting Amplifier (Vout = +6.00V)",
+        run() {
+          const c = makeCircuit();
+          c.add("source", "0,1", "0,2", 2, "V1");
+          c.add("wire", "0,1", "1,1");
+          c.addOpAmp("1,1", "1,2", "2,1", "U1");
+          c.add("resistor", "1,2", "1,3", 1000, "R1");
+          c.add("wire", "0,2", "0,3");
+          c.add("wire", "0,3", "1,3");
+          c.add("wire", "2,1", "3,1");
+          c.add("wire", "3,1", "3,2");
+          c.add("resistor", "3,2", "2,2", 2000, "Rf");
+          c.add("wire", "2,2", "1,2");
+          c.grounds.add("0,2");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const vOut = getNodeVoltage(res, "2,1");
+          const vMinus = getNodeVoltage(res, "1,2");
+          const pass = !res.error && approx(vOut, 6.0, 1e-4) && approx(vMinus, 2.0, 1e-4);
+
+          return {
+            pass,
+            circuit: snapshot(c),
+            expected: "Vout = +6.0000V, V(-) = 2.0000V",
+            simulated: res.error
+              ? `ERROR: ${res.error}`
+              : `Vout = ${vOut?.toFixed(4)}V, V(-) = ${vMinus?.toFixed(4)}V`,
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 17. Op-Amp Voltage Follower / Buffer (Vin=5V -> Vout=+5V)
+      // ----------------------------------------------------------------------
+      {
+        name: "17. Op-Amp Voltage Follower / Buffer (Vout = +5.00V)",
+        run() {
+          const c = makeCircuit();
+          c.add("source", "0,1", "0,2", 5, "V1");
+          c.add("wire", "0,1", "1,1");
+          c.addOpAmp("1,1", "1,2", "2,1", "U1");
+          c.add("wire", "2,1", "2,2");
+          c.add("wire", "2,2", "1,2");
+          c.grounds.add("0,2");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const vOut = getNodeVoltage(res, "2,1");
+          const pass = !res.error && approx(vOut, 5.0, 1e-4);
+
+          return {
+            pass,
+            circuit: snapshot(c),
+            expected: "Vout = +5.0000V",
+            simulated: res.error ? `ERROR: ${res.error}` : `Vout = ${vOut?.toFixed(4)}V`,
+          };
+        },
+      },
+
+      // ----------------------------------------------------------------------
+      // 18. Op-Amp Inverting Summing Amplifier (V1=1V, V2=2V -> Vout=-6V)
+      // ----------------------------------------------------------------------
+      {
+        name: "18. Op-Amp Inverting Summing Amplifier (Vout = -6.00V)",
+        run() {
+          const c = makeCircuit();
+          c.add("source", "0,0", "0,1", 1, "V1");
+          c.add("source", "0,2", "0,1", 2, "V2");
+          c.add("resistor", "0,0", "1,0", 1000, "R1");
+          c.add("wire", "1,0", "1,1");
+          c.add("resistor", "0,2", "1,2", 1000, "R2");
+          c.add("wire", "1,2", "1,1");
+          c.add("wire", "1,1", "2,1");
+          c.addOpAmp("2,2", "2,1", "3,1", "U1");
+          c.add("wire", "2,1", "2,0");
+          c.add("resistor", "2,0", "3,0", 2000, "Rf");
+          c.add("wire", "3,0", "3,1");
+          c.grounds.add("0,1");
+          c.grounds.add("2,2");
+
+          const res = global.CircuitSolver.solveCircuit(c.edges, c.grounds);
+          const vOut = getNodeVoltage(res, "3,1");
+          const vSum = getNodeVoltage(res, "1,1");
+          const pass = !res.error && approx(vOut, -6.0, 1e-4) && approx(vSum, 0.0, 1e-4);
+
+          return {
+            pass,
+            circuit: snapshot(c),
+            expected: "Vout = -6.0000V, Vsum = 0.0000V",
+            simulated: res.error
+              ? `ERROR: ${res.error}`
+              : `Vout = ${vOut?.toFixed(4)}V, Vsum = ${vSum?.toFixed(4)}V`,
           };
         },
       },

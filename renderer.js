@@ -8,9 +8,12 @@
 (function (global) {
   "use strict";
 
-  const COLORS = {
+  const DARK_COLORS = {
     bg: "#0f172a",
-    gridLine: "rgba(51, 65, 85, 0.32)",
+    minorGridLine: "rgba(51, 65, 85, 0.24)",
+    majorGridLine: "rgba(56, 189, 248, 0.12)",
+    originCrosshair: "rgba(56, 189, 248, 0.35)",
+    originText: "rgba(56, 189, 248, 0.45)",
     gridDot: "#475569",
     gridDotHover: "#38bdf8",
     ground: "#2dd4bf",
@@ -24,16 +27,71 @@
     voltmeter: "#60a5fa",
     switchClosed: "#34d399",
     switchOpen: "#fbbf24",
+    opamp: "#ec4899",
     selected: "#38bdf8",
     error: "#ef4444",
     label: "#e2e8f0",
+    labelBg: "rgba(15, 23, 42, 0.85)",
     badgeBg: "#0f766e",
     badgeText: "#f0fdfa",
+    pulseBadgeBg: "rgba(15, 23, 42, 0.94)",
+    pulseBadgeText: "#f8fafc",
+    legendBg: "rgba(15, 23, 42, 0.9)",
+    legendBorder: "#334155",
+    legendText: "#e2e8f0",
     currentBadge: "#38bdf8",
     dotGlow: "#fde047",
     dotCore: "#fef9c3",
+    acDotGlow: "#c084fc",
+    acDotCore: "#f3e8ff",
     preview: "rgba(56, 189, 248, 0.48)",
   };
+
+  const LIGHT_COLORS = {
+    bg: "#f8fafc",
+    minorGridLine: "rgba(148, 163, 184, 0.32)",
+    majorGridLine: "rgba(2, 132, 199, 0.18)",
+    originCrosshair: "rgba(2, 132, 199, 0.55)",
+    originText: "rgba(2, 132, 199, 0.72)",
+    gridDot: "#94a3b8",
+    gridDotHover: "#0284c7",
+    ground: "#0d9488",
+    wire: "#334155",
+    resistor: "#d97706",
+    source: "#0284c7",
+    acSource: "#e11d48",
+    currentSource: "#7c3aed",
+    acCurrentSource: "#9333ea",
+    ammeter: "#059669",
+    voltmeter: "#2563eb",
+    switchClosed: "#059669",
+    switchOpen: "#d97706",
+    opamp: "#db2777",
+    selected: "#0284c7",
+    error: "#dc2626",
+    label: "#0f172a",
+    labelBg: "rgba(248, 250, 252, 0.88)",
+    badgeBg: "#0f766e",
+    badgeText: "#ffffff",
+    pulseBadgeBg: "rgba(255, 255, 255, 0.96)",
+    pulseBadgeText: "#0f172a",
+    legendBg: "rgba(255, 255, 255, 0.94)",
+    legendBorder: "#cbd5e1",
+    legendText: "#0f172a",
+    currentBadge: "#0284c7",
+    dotGlow: "#f59e0b",
+    dotCore: "#fef08a",
+    acDotGlow: "#9333ea",
+    acDotCore: "#e9d5ff",
+    preview: "rgba(2, 132, 199, 0.48)",
+  };
+
+  function getThemeColors() {
+    const isLight =
+      typeof document !== "undefined" &&
+      document.documentElement.dataset.theme === "light";
+    return isLight ? LIGHT_COLORS : DARK_COLORS;
+  }
 
   let rafId = null;
 
@@ -193,14 +251,15 @@
   }
 
   function drawHeatmapLegend(ctx, vMax, logicalHeight) {
+    const COLORS = getThemeColors();
     const x = 14;
     const y = logicalHeight - 36;
     const w = 156;
     const h = 24;
 
     ctx.save();
-    ctx.fillStyle = "rgba(15, 23, 42, 0.9)";
-    ctx.strokeStyle = "#334155";
+    ctx.fillStyle = COLORS.legendBg;
+    ctx.strokeStyle = COLORS.legendBorder;
     ctx.lineWidth = 1;
     ctx.beginPath();
     if (typeof ctx.roundRect === "function") ctx.roundRect(x, y, w, h, 6);
@@ -216,7 +275,7 @@
     ctx.fillStyle = grad;
     ctx.fillRect(x + 34, y + 8, w - 76, 8);
 
-    ctx.fillStyle = "#e2e8f0";
+    ctx.fillStyle = COLORS.legendText;
     ctx.font = "600 10px Inter, system-ui, sans-serif";
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
@@ -250,6 +309,21 @@
     if (abs < 1e-3) return `${(amps * 1e6).toFixed(1)} µA`;
     if (abs < 1) return `${(amps * 1e3).toFixed(2)} mA`;
     return `${amps.toFixed(3)} A`;
+  }
+
+  function formatCompactResistance(ohms) {
+    if (ohms >= 1e6) return `${Number((ohms / 1e6).toFixed(2))}MΩ`;
+    if (ohms >= 1e3) return `${Number((ohms / 1e3).toFixed(2))}kΩ`;
+    return `${ohms}Ω`;
+  }
+
+  function boxesOverlap(a, b, pad = 3) {
+    return !(
+      a.x + a.w + pad <= b.x ||
+      b.x + b.w + pad <= a.x ||
+      a.y + a.h + pad <= b.y ||
+      b.y + b.h + pad <= a.y
+    );
   }
 
   function formatVoltage(volts) {
@@ -293,7 +367,17 @@
       }
 
       const ph = branchByLabel.get(comp.label) || { re: 0, im: 0 };
-      if (comp.type === "source" || comp.type === "ac_source") {
+      if (comp.type === "opamp") {
+        flows.set(key, {
+          n1: comp.nPlus,
+          n2: comp.nOut,
+          current: toScalar(ph),
+          re: ph.re,
+          im: ph.im,
+          skipDots: true,
+        });
+        addInj(comp.nOut, +ph.re, +ph.im);
+      } else if (comp.type === "source" || comp.type === "ac_source") {
         flows.set(key, {
           n1: comp.n2,
           n2: comp.n1,
@@ -361,6 +445,7 @@
   }
 
   function renderFrame(canvas, state, config, timestampSec = 0) {
+    const COLORS = getThemeColors();
     const { cols, rows, cellSize, padding, logicalWidth, logicalHeight } = config;
     const ctx = setupHiDPI(canvas, logicalWidth, logicalHeight);
 
@@ -390,7 +475,7 @@
     const maxGy = Math.ceil((worldMaxY - padding) / cellSize) + 1;
 
     // 2. Major / Minor engineering grid lines + faint origin (0,0) crosshair
-    ctx.strokeStyle = "rgba(51, 65, 85, 0.24)";
+    ctx.strokeStyle = COLORS.minorGridLine;
     ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
     ctx.beginPath();
     for (let x = minGx; x <= maxGx; x++) {
@@ -410,7 +495,7 @@
     ctx.stroke();
 
     // Major gridlines every 5 cells
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+    ctx.strokeStyle = COLORS.majorGridLine;
     ctx.lineWidth = 1.35 / Math.max(0.5, cam.zoom);
     ctx.beginPath();
     for (let x = minGx; x <= maxGx; x++) {
@@ -432,7 +517,7 @@
     // Faint origin (0, 0) crosshair
     const orig = toPx(0, 0);
     ctx.save();
-    ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+    ctx.strokeStyle = COLORS.originCrosshair;
     ctx.lineWidth = 1.5 / Math.max(0.5, cam.zoom);
     ctx.beginPath();
     ctx.moveTo(orig.x - 10, orig.y);
@@ -440,7 +525,7 @@
     ctx.moveTo(orig.x, orig.y - 10);
     ctx.lineTo(orig.x, orig.y + 10);
     ctx.stroke();
-    ctx.fillStyle = "rgba(56, 189, 248, 0.45)";
+    ctx.fillStyle = COLORS.originText;
     ctx.font = "600 9px Inter, system-ui, sans-serif";
     ctx.fillText("0,0", orig.x + 6, orig.y + 11);
     ctx.restore();
@@ -463,11 +548,14 @@
       }
       ctx.stroke();
       ctx.restore();
+    } else if (state.hoverOpAmp && state.tool === "opamp") {
+      drawOpAmp(ctx, state.hoverOpAmp, toPx, false, false, null, null, true);
     } else if (
       state.hoverEdge &&
       state.tool !== "select" &&
       state.tool !== "ground" &&
-      state.tool !== "delete"
+      state.tool !== "delete" &&
+      state.tool !== "opamp"
     ) {
       const a = parseKey(state.hoverEdge.n1);
       const b = parseKey(state.hoverEdge.n2);
@@ -523,15 +611,48 @@
       }
     }
 
+    // Build per-vertex edge adjacency for smart badge placement
+    const nodeAdj = new Map();
+    const ensureAdj = (k) => {
+      if (!nodeAdj.has(k)) nodeAdj.set(k, { up: false, down: false, left: false, right: false, count: 0 });
+      return nodeAdj.get(k);
+    };
+    for (const comp of state.edges.values()) {
+      if (comp.type === "opamp") {
+        ensureAdj(comp.nPlus).count++;
+        ensureAdj(comp.nMinus).count++;
+        ensureAdj(comp.nOut).count++;
+        continue;
+      }
+      const a = parseKey(comp.n1);
+      const b = parseKey(comp.n2);
+      const adjA = ensureAdj(comp.n1);
+      const adjB = ensureAdj(comp.n2);
+      adjA.count++;
+      adjB.count++;
+      if (b.x > a.x) { adjA.right = true; adjB.left = true; }
+      else if (b.x < a.x) { adjA.left = true; adjB.right = true; }
+      if (b.y > a.y) { adjA.down = true; adjB.up = true; }
+      else if (b.y < a.y) { adjA.up = true; adjB.down = true; }
+    }
+
+    const placedBoxes = [];
+
     // 4. Placed components + branch current labels
     for (const [key, comp] of state.edges.entries()) {
+      const isSelected = state.selectedEdgeKey === key;
+      const isError = state.errorEdges.has(key);
+      const flow = edgeFlows ? edgeFlows.get(key) : null;
+
+      if (comp.type === "opamp") {
+        drawOpAmp(ctx, comp, toPx, isSelected, isError, flow, placedBoxes, false);
+        continue;
+      }
+
       const n1 = parseKey(comp.n1);
       const n2 = parseKey(comp.n2);
       const p1 = toPx(n1.x, n1.y);
       const p2 = toPx(n2.x, n2.y);
-      const isSelected = state.selectedEdgeKey === key;
-      const isError = state.errorEdges.has(key);
-      const flow = edgeFlows ? edgeFlows.get(key) : null;
       const vmReading = vmMap.get(key) || null;
 
       let heatmapColor = null;
@@ -545,7 +666,7 @@
           ? (resistorHeat.get(key) || 0) / pMax
           : null;
 
-      drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio);
+      drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio, placedBoxes);
     }
 
     // 5. Animated glowing current dots (or splitting/recombining pulse badges in Demo mode)
@@ -601,7 +722,7 @@
           const bh = 16;
           const bx = dx + 8;
           const by = dy - 18;
-          ctx.fillStyle = "rgba(15, 23, 42, 0.94)";
+          ctx.fillStyle = COLORS.pulseBadgeBg;
           ctx.strokeStyle = pulseColor;
           ctx.lineWidth = 1.5;
           ctx.beginPath();
@@ -610,7 +731,7 @@
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = "#f8fafc";
+          ctx.fillStyle = COLORS.pulseBadgeText;
           ctx.textAlign = "left";
           ctx.textBaseline = "middle";
           ctx.fillText(badge, bx + 5, by + bh / 2);
@@ -618,6 +739,7 @@
         }
       } else {
         for (const flow of edgeFlows.values()) {
+        if (flow.skipDots) continue;
         const mag = Math.abs(flow.current);
         if (mag < 1e-9) continue;
 
@@ -626,9 +748,9 @@
         const dotCount = 2;
 
         ctx.save();
-        ctx.shadowColor = isAC ? "#c084fc" : COLORS.dotGlow;
+        ctx.shadowColor = isAC ? COLORS.acDotGlow : COLORS.dotGlow;
         ctx.shadowBlur = 10;
-        ctx.fillStyle = isAC ? "#f3e8ff" : COLORS.dotCore;
+        ctx.fillStyle = isAC ? COLORS.acDotCore : COLORS.dotCore;
 
         if (isAC) {
           const pA = parseKey(flow.n1);
@@ -670,11 +792,32 @@
       }
     }
 
-    // 6. Grid dots, ground symbols, and live node voltage badges
+    // 6. Grid dots, ground symbols, and live node voltage badges (one badge per unique nodeName)
     const nodeVoltageInfo = new Map();
+    const bestNodeKeyByName = new Map();
     if (state.lastSolution) {
       for (const nv of state.lastSolution.nodeVoltages) {
         nodeVoltageInfo.set(nv.name, nv);
+      }
+      for (const [key, nodeName] of state.lastSolution.nodeMap.entries()) {
+        const prevKey = bestNodeKeyByName.get(nodeName);
+        if (!prevKey) {
+          bestNodeKeyByName.set(nodeName, key);
+          continue;
+        }
+        const currGrounded = state.grounds.has(key);
+        const prevGrounded = state.grounds.has(prevKey);
+        if (currGrounded && !prevGrounded) {
+          bestNodeKeyByName.set(nodeName, key);
+          continue;
+        }
+        if (currGrounded === prevGrounded) {
+          const currDeg = (nodeAdj.get(key) && nodeAdj.get(key).count) || 0;
+          const prevDeg = (nodeAdj.get(prevKey) && nodeAdj.get(prevKey).count) || 0;
+          if (currDeg < prevDeg) {
+            bestNodeKeyByName.set(nodeName, key);
+          }
+        }
       }
     }
 
@@ -717,14 +860,44 @@
 
         if (state.lastSolution && state.lastSolution.nodeMap.has(key)) {
           const nodeName = state.lastSolution.nodeMap.get(key);
-          const nv = nodeVoltageInfo.get(nodeName);
-          let badgeText = nodeName;
-          if (nv) {
-            badgeText = state.lastSolution.isAC
-              ? `${nodeName}: ${nv.mag.toFixed(2)}V ∠${nv.phaseDeg.toFixed(0)}°`
-              : `${nodeName}: ${formatVoltage(nv.voltage)}`;
+          if (bestNodeKeyByName.get(nodeName) === key) {
+            const nv = nodeVoltageInfo.get(nodeName);
+            let badgeText = nodeName;
+            if (nv) {
+              badgeText = state.lastSolution.isAC
+                ? `${nodeName}: ${nv.mag.toFixed(2)}V ∠${nv.phaseDeg.toFixed(0)}°`
+                : `${nodeName}: ${formatVoltage(nv.voltage)}`;
+            }
+            ctx.save();
+            ctx.font = "700 10px Inter, system-ui, sans-serif";
+            const bw = ctx.measureText(badgeText).width + 8;
+            const bh = 15;
+            ctx.restore();
+
+            const adj = nodeAdj.get(key) || { up: false, down: false, left: false, right: false };
+            const candidates = [
+              { x: p.x + 8, y: p.y - 8 - bh, pen: (adj.up ? 3 : 0) + (adj.right ? 3 : 0) },
+              { x: p.x - 8 - bw, y: p.y - 8 - bh, pen: (adj.up ? 3 : 0) + (adj.left ? 3 : 0) },
+              { x: p.x + 8, y: p.y + 8, pen: (adj.down || isGrounded ? 4 : 0) + (adj.right ? 3 : 0) },
+              { x: p.x - 8 - bw, y: p.y + 8, pen: (adj.down || isGrounded ? 4 : 0) + (adj.left ? 3 : 0) },
+            ];
+            let best = candidates[0];
+            let bestScore = Infinity;
+            for (const cand of candidates) {
+              const box = { x: cand.x, y: cand.y, w: bw, h: bh };
+              let overlaps = 0;
+              for (const existing of placedBoxes) {
+                if (boxesOverlap(box, existing, 3)) overlaps++;
+              }
+              const score = cand.pen + overlaps * 20;
+              if (score < bestScore) {
+                bestScore = score;
+                best = cand;
+              }
+            }
+            drawNodeBadge(ctx, best.x, best.y, badgeText);
+            placedBoxes.push({ x: best.x, y: best.y, w: bw, h: bh });
           }
-          drawNodeBadge(ctx, p.x + 8, p.y - 10, badgeText);
         }
       }
     }
@@ -773,7 +946,119 @@
     renderFrame(canvas, state, config, 0);
   }
 
-  function drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio) {
+  function drawOpAmp(ctx, comp, toPx, isSelected, isError, flow, placedBoxes = null, isPreview = false) {
+    const COLORS = getThemeColors();
+    const gP = parseKey(comp.nPlus);
+    const gM = parseKey(comp.nMinus);
+    const gO = parseKey(comp.nOut);
+    const pP = toPx(gP.x, gP.y);
+    const pM = toPx(gM.x, gM.y);
+    const pO = toPx(gO.x, gO.y);
+
+    const inMidX = (pP.x + pM.x) / 2;
+    const inMidY = (pP.y + pM.y) / 2;
+    const dxIn = pM.x - pP.x;
+    const dyIn = pM.y - pP.y;
+    const cell = Math.hypot(dxIn, dyIn) || 110;
+
+    let fx = 0;
+    let fy = 0;
+    if (Math.abs(dyIn) >= Math.abs(dxIn)) {
+      fx = Math.sign(pO.x - inMidX) || 1;
+    } else {
+      fy = Math.sign(pO.y - inMidY) || 1;
+    }
+
+    const ux = (pP.x - inMidX) / (cell * 0.5);
+    const uy = (pP.y - inMidY) / (cell * 0.5);
+
+    const baseDist = cell * 0.22;
+    const tipDist = cell * 0.78;
+    const bx = inMidX + fx * baseDist;
+    const by = inMidY + fy * baseDist;
+    const tx = inMidX + fx * tipDist;
+    const ty = inMidY + fy * tipDist;
+    const hw = cell * 0.36;
+
+    const vPlusCorner = { x: bx + ux * hw, y: by + uy * hw };
+    const vMinusCorner = { x: bx - ux * hw, y: by - uy * hw };
+
+    const pinP = { x: bx + ux * (hw * 0.5), y: by + uy * (hw * 0.5) };
+    const pinM = { x: bx - ux * (hw * 0.5), y: by - uy * (hw * 0.5) };
+    const elbowP = { x: inMidX + ux * (hw * 0.5), y: inMidY + uy * (hw * 0.5) };
+    const elbowM = { x: inMidX - ux * (hw * 0.5), y: inMidY - uy * (hw * 0.5) };
+    const elbowOut = fx !== 0 ? { x: pO.x, y: ty } : { x: tx, y: pO.y };
+
+    ctx.save();
+    if (isPreview) ctx.globalAlpha = 0.55;
+    let strokeColor = isPreview ? COLORS.preview : COLORS.opamp;
+    if (isError) strokeColor = COLORS.error;
+
+    if (isSelected || isError) {
+      ctx.shadowColor = isError ? COLORS.error : COLORS.selected;
+      ctx.shadowBlur = 14;
+    }
+
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = isSelected || isError ? 3.2 : 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Input & output leads
+    ctx.beginPath();
+    ctx.moveTo(pP.x, pP.y);
+    ctx.lineTo(elbowP.x, elbowP.y);
+    ctx.lineTo(pinP.x, pinP.y);
+    ctx.moveTo(pM.x, pM.y);
+    ctx.lineTo(elbowM.x, elbowM.y);
+    ctx.lineTo(pinM.x, pinM.y);
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(elbowOut.x, elbowOut.y);
+    ctx.lineTo(pO.x, pO.y);
+    ctx.stroke();
+
+    // Triangle body
+    ctx.fillStyle = COLORS.bg;
+    ctx.beginPath();
+    ctx.moveTo(vPlusCorner.x, vPlusCorner.y);
+    ctx.lineTo(vMinusCorner.x, vMinusCorner.y);
+    ctx.lineTo(tx, ty);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // + and - markers inside triangle
+    ctx.shadowBlur = 0;
+    ctx.font = "bold 12px Inter, system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = isError ? COLORS.error : "#34d399";
+    ctx.fillText("+", pinP.x + fx * 11, pinP.y + fy * 11);
+    ctx.fillStyle = isError ? COLORS.error : "#f87171";
+    ctx.fillText("−", pinM.x + fx * 11, pinM.y + fy * 11);
+
+    if (!isPreview) {
+      const cx = (bx + tx) / 2;
+      const cy = (by + ty) / 2;
+      const currentLine = flow ? `Iout: ${formatCurrent(Math.abs(flow.current))}` : "";
+      drawLabel(
+        ctx,
+        `${comp.label || "U1"} (Ideal)`,
+        currentLine,
+        cx,
+        cy,
+        true,
+        isError ? COLORS.error : COLORS.label,
+        true,
+        placedBoxes
+      );
+    }
+
+    ctx.restore();
+  }
+
+  function drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio, placedBoxes = null) {
+    const COLORS = getThemeColors();
     const mx = (p1.x + p2.x) / 2;
     const my = (p1.y + p2.y) / 2;
     const dx = p2.x - p1.x;
@@ -835,7 +1120,7 @@
       return;
     }
 
-    const currentTag = flow ? ` | ${formatCurrent(Math.abs(flow.current))}` : "";
+    const currentLine = flow ? formatCurrent(Math.abs(flow.current)) : "";
 
     if (comp.type === "resistor") {
       const s1 = pt(-len / 2);
@@ -862,11 +1147,14 @@
 
       drawLabel(
         ctx,
-        `${comp.label} (${comp.value}Ω)${currentTag}`,
+        `${comp.label} (${formatCompactResistance(comp.value)})`,
+        currentLine,
         mx,
         my,
         horizontal,
-        isError ? COLORS.error : COLORS.label
+        isError ? COLORS.error : COLORS.label,
+        false,
+        placedBoxes
       );
     } else if (comp.type === "source") {
       const s1 = pt(-len / 2);
@@ -910,12 +1198,14 @@
 
       drawLabel(
         ctx,
-        `${comp.label} (${comp.value}V)${currentTag}`,
+        `${comp.label} (${comp.value}V)`,
+        currentLine,
         mx,
         my,
         horizontal,
         isError ? COLORS.error : COLORS.label,
-        true
+        true,
+        placedBoxes
       );
     } else if (comp.type === "switch") {
       const isClosed = comp.closed !== false;
@@ -947,11 +1237,14 @@
 
       drawLabel(
         ctx,
-        `${comp.label} (${isClosed ? "Closed" : "Open"})${currentTag}`,
+        `${comp.label} (${isClosed ? "Closed" : "Open"})`,
+        currentLine,
         mx,
         my,
         horizontal,
-        isError ? COLORS.error : COLORS.label
+        isError ? COLORS.error : COLORS.label,
+        false,
+        placedBoxes
       );
     } else if (comp.type === "current_source") {
       const r = 14;
@@ -1002,11 +1295,13 @@
       drawLabel(
         ctx,
         `${comp.label} (${formatCurrent(comp.value)})`,
+        "",
         mx,
         my,
         horizontal,
         isError ? COLORS.error : COLORS.label,
-        true
+        true,
+        placedBoxes
       );
     } else if (comp.type === "ammeter" || comp.type === "voltmeter") {
       const r = 14;
@@ -1044,24 +1339,26 @@
       ctx.fillStyle = isError ? COLORS.error : "#f87171";
       ctx.fillText("−", minusPos.x, minusPos.y);
 
-      let readingText = comp.label;
+      let readingLine = "";
       if (comp.type === "ammeter" && flow) {
         const sign = flow.current < -1e-9 ? "-" : "";
-        readingText = `${comp.label}: ${sign}${formatCurrent(Math.abs(flow.current))}`;
+        readingLine = `${sign}${formatCurrent(Math.abs(flow.current))}`;
       } else if (comp.type === "voltmeter" && vmReading) {
-        readingText = vmReading.floating
-          ? `${comp.label}: ---`
-          : `${comp.label}: ${formatVoltage(vmReading.reading)}`;
+        readingLine = vmReading.floating
+          ? "---"
+          : formatVoltage(vmReading.reading);
       }
 
       drawLabel(
         ctx,
-        readingText,
+        comp.label,
+        readingLine,
         mx,
         my,
         horizontal,
         isError ? COLORS.error : COLORS.label,
-        true
+        true,
+        placedBoxes
       );
     } else if (comp.type === "ac_source" || comp.type === "ac_current_source") {
       const r = 14;
@@ -1125,36 +1422,96 @@
       const valStr = isVolt ? `${comp.value}V ${phaseStr}` : `${formatCurrent(comp.value)} ${phaseStr}`;
       drawLabel(
         ctx,
-        `${comp.label} (${valStr})${currentTag}`,
+        `${comp.label} (${valStr})`,
+        currentLine,
         mx,
         my,
         horizontal,
         isError ? COLORS.error : COLORS.label,
-        true
+        true,
+        placedBoxes
       );
     }
 
     ctx.restore();
   }
 
-  function drawLabel(ctx, text, mx, my, horizontal, color, below = false) {
+  function drawLabel(ctx, line1, line2, mx, my, horizontal, color, defaultBelow = false, placedBoxes = null) {
+    const COLORS = getThemeColors();
     ctx.save();
     ctx.shadowBlur = 0;
+
+    ctx.font = "600 11px Inter, system-ui, sans-serif";
+    const w1 = ctx.measureText(line1).width;
+    let w2 = 0;
+    if (line2) {
+      ctx.font = "600 10px Inter, system-ui, sans-serif";
+      w2 = ctx.measureText(line2).width;
+    }
+    const w = Math.max(w1, w2) + 10;
+    const h = line2 ? 27 : 16;
+
+    const candidates = horizontal
+      ? [
+          { x: mx - w / 2, y: defaultBelow ? my + 14 : my - 14 - h },
+          { x: mx - w / 2, y: defaultBelow ? my - 14 - h : my + 14 },
+          { x: mx - w / 2, y: defaultBelow ? my + 32 : my - 32 - h },
+        ]
+      : [
+          { x: mx + 14, y: my - h / 2 },
+          { x: mx - 14 - w, y: my - h / 2 },
+          { x: mx + 14, y: my - h - 6 },
+          { x: mx - 14 - w, y: my + 6 },
+        ];
+
+    let chosen = candidates[0];
+    if (placedBoxes && placedBoxes.length > 0) {
+      let bestOverlaps = Infinity;
+      for (const cand of candidates) {
+        const box = { x: cand.x, y: cand.y, w, h };
+        let overlaps = 0;
+        for (const existing of placedBoxes) {
+          if (boxesOverlap(box, existing, 3)) overlaps++;
+        }
+        if (overlaps < bestOverlaps) {
+          bestOverlaps = overlaps;
+          chosen = cand;
+          if (overlaps === 0) break;
+        }
+      }
+    }
+
+    if (placedBoxes) {
+      placedBoxes.push({ x: chosen.x, y: chosen.y, w, h });
+    }
+
+    ctx.fillStyle = COLORS.labelBg;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === "function") {
+      ctx.roundRect(chosen.x, chosen.y, w, h, 4);
+    } else {
+      ctx.rect(chosen.x, chosen.y, w, h);
+    }
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const cx = chosen.x + w / 2;
+
     ctx.fillStyle = color;
     ctx.font = "600 11px Inter, system-ui, sans-serif";
-    if (horizontal) {
-      ctx.textAlign = "center";
-      ctx.textBaseline = below ? "top" : "bottom";
-      ctx.fillText(text, mx, below ? my + 16 : my - 14);
-    } else {
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(text, mx + 14, my);
+    ctx.fillText(line1, cx, line2 ? chosen.y + 8 : chosen.y + h / 2);
+
+    if (line2) {
+      ctx.fillStyle = COLORS.currentBadge;
+      ctx.font = "600 10px Inter, system-ui, sans-serif";
+      ctx.fillText(line2, cx, chosen.y + 20);
     }
     ctx.restore();
   }
 
   function drawGroundSymbol(ctx, px, py, isError) {
+    const COLORS = getThemeColors();
     ctx.save();
     ctx.strokeStyle = isError ? COLORS.error : COLORS.ground;
     ctx.lineWidth = 2.2;
@@ -1173,6 +1530,7 @@
   }
 
   function drawNodeBadge(ctx, x, y, text) {
+    const COLORS = getThemeColors();
     ctx.save();
     ctx.font = "700 10px Inter, system-ui, sans-serif";
     const w = ctx.measureText(text).width + 8;
@@ -1180,15 +1538,15 @@
     ctx.fillStyle = COLORS.badgeBg;
     ctx.beginPath();
     if (typeof ctx.roundRect === "function") {
-      ctx.roundRect(x, y - h + 3, w, h, 4);
+      ctx.roundRect(x, y, w, h, 4);
     } else {
-      ctx.rect(x, y - h + 3, w, h);
+      ctx.rect(x, y, w, h);
     }
     ctx.fill();
     ctx.fillStyle = COLORS.badgeText;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, x + 4, y - h / 2 + 3);
+    ctx.fillText(text, x + 4, y + h / 2);
     ctx.restore();
   }
 

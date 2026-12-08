@@ -15,7 +15,7 @@
   const CONFIG = {
     cols: 9,
     rows: 6,
-    cellSize: 80,
+    cellSize: 110,
     padding: 60,
     logicalWidth: 760,
     logicalHeight: 520,
@@ -54,13 +54,14 @@
       errorNodes: new Set(),
       hoverEdge: null,
       hoverNode: null,
+      hoverOpAmp: null,
       wirePreview: null,
       demoMode: false,
       heatmapMode: false,
       demoPaused: false,
       demoFrozenPhase: 0,
       demoCurrentPhase: 0,
-      nextId: { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 },
+      nextId: { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, U: 1 },
     };
 
     const history = [];
@@ -247,6 +248,88 @@
       return Math.hypot(px - (x1 + t * (x2 - x1)), py - (y1 + t * (y2 - y1)));
     }
 
+    function opAmpFootprint(dotKey, orientation) {
+      const { x, y } = parseNodeKey(dotKey);
+      const ax = Math.max(0, Math.min(x, CONFIG.cols - 2));
+      const ay = Math.max(0, Math.min(y, CONFIG.rows - 2));
+      if (orientation === 90) {
+        return {
+          nPlus: nodeKey(ax + 1, ay),
+          nMinus: nodeKey(ax, ay),
+          nOut: nodeKey(ax + 1, ay + 1),
+          orientation: 90,
+        };
+      }
+      if (orientation === 180) {
+        return {
+          nPlus: nodeKey(ax + 1, ay + 1),
+          nMinus: nodeKey(ax + 1, ay),
+          nOut: nodeKey(ax, ay + 1),
+          orientation: 180,
+        };
+      }
+      if (orientation === 270) {
+        return {
+          nPlus: nodeKey(ax, ay + 1),
+          nMinus: nodeKey(ax + 1, ay + 1),
+          nOut: nodeKey(ax, ay),
+          orientation: 270,
+        };
+      }
+      return {
+        nPlus: nodeKey(ax, ay),
+        nMinus: nodeKey(ax, ay + 1),
+        nOut: nodeKey(ax + 1, ay),
+        orientation: 0,
+      };
+    }
+
+    function findOpAmpAt(px, py) {
+      let best = null;
+      let bestDist = CONFIG.cellSize * 0.52;
+      for (const comp of state.edges.values()) {
+        if (comp.type !== "opamp") continue;
+        const pts = [comp.nPlus, comp.nMinus, comp.nOut].map((k) => {
+          const g = parseNodeKey(k);
+          return {
+            x: CONFIG.padding + g.x * CONFIG.cellSize,
+            y: CONFIG.padding + g.y * CONFIG.cellSize,
+          };
+        });
+        const cx = (pts[0].x + pts[1].x + pts[2].x) / 3;
+        const cy = (pts[0].y + pts[1].y + pts[2].y) / 3;
+        const d = Math.hypot(px - cx, py - cy);
+        if (d < bestDist) {
+          bestDist = d;
+          best = comp;
+        }
+      }
+      return best;
+    }
+
+    function placeOpAmp(dotKey) {
+      const fp = opAmpFootprint(dotKey, state.orientation);
+      const label = `U${state.nextId.U++}`;
+      const key = `opamp|${label}`;
+      const comp = {
+        id: key,
+        type: "opamp",
+        n1: fp.nPlus,
+        n2: fp.nOut,
+        nPlus: fp.nPlus,
+        nMinus: fp.nMinus,
+        nOut: fp.nOut,
+        orientation: fp.orientation,
+        value: 1e6,
+        label,
+      };
+      state.edges.set(key, comp);
+      state.selectedEdgeKey = key;
+      clearHighlights();
+      pushHistory();
+      notifyChange();
+    }
+
     function orientedEdgeFromDot(dotKey) {
       const { x, y } = parseNodeKey(dotKey);
       const dirs = {
@@ -387,6 +470,14 @@
       }
 
       if (state.tool === "delete") {
+        const opHit = findOpAmpAt(px, py);
+        if (opHit && state.edges.delete(opHit.id)) {
+          if (state.selectedEdgeKey === opHit.id) state.selectedEdgeKey = null;
+          clearHighlights();
+          pushHistory();
+          notifyChange();
+          return;
+        }
         if (dot && state.grounds.has(dot)) {
           state.grounds.delete(dot);
           clearHighlights();
@@ -408,6 +499,12 @@
       }
 
       if (state.tool === "select") {
+        const opHit = findOpAmpAt(px, py);
+        if (opHit) {
+          state.selectedEdgeKey = opHit.id;
+          notifyChange();
+          return;
+        }
         const edge = findNearestEdge(px, py);
         if (edge) {
           const key = canonicalEdgeKey(edge.n1, edge.n2);
@@ -426,6 +523,17 @@
           state.selectedEdgeKey = null;
         }
         notifyChange();
+        return;
+      }
+
+      if (state.tool === "opamp") {
+        const anchor =
+          dot ||
+          nodeKey(
+            Math.max(0, Math.min(CONFIG.cols - 2, Math.floor((px - CONFIG.padding) / CONFIG.cellSize))),
+            Math.max(0, Math.min(CONFIG.rows - 2, Math.floor((py - CONFIG.padding) / CONFIG.cellSize)))
+          );
+        placeOpAmp(anchor);
         return;
       }
 
@@ -480,7 +588,19 @@
       }
 
       state.hoverNode = dot;
-      state.hoverEdge = dot && state.tool === "wire" ? null : findNearestEdge(px, py);
+      if (state.tool === "opamp") {
+        const anchor =
+          dot ||
+          nodeKey(
+            Math.max(0, Math.min(CONFIG.cols - 2, Math.floor((px - CONFIG.padding) / CONFIG.cellSize))),
+            Math.max(0, Math.min(CONFIG.rows - 2, Math.floor((py - CONFIG.padding) / CONFIG.cellSize)))
+          );
+        state.hoverOpAmp = opAmpFootprint(anchor, state.orientation);
+        state.hoverEdge = null;
+      } else {
+        state.hoverOpAmp = null;
+        state.hoverEdge = dot && state.tool === "wire" ? null : findNearestEdge(px, py);
+      }
       if (callbacks.onHoverCoords) {
         const gx = Math.round((px - CONFIG.padding) / CONFIG.cellSize);
         const gy = Math.round((py - CONFIG.padding) / CONFIG.cellSize);
@@ -575,7 +695,13 @@
         // Also flip polarity if a polarized component is currently selected
         if (state.selectedEdgeKey && state.edges.has(state.selectedEdgeKey)) {
           const comp = state.edges.get(state.selectedEdgeKey);
-          if (
+          if (comp.type === "opamp") {
+            [comp.nPlus, comp.nMinus] = [comp.nMinus, comp.nPlus];
+            comp.n1 = comp.nPlus;
+            clearHighlights();
+            pushHistory();
+            notifyChange();
+          } else if (
             comp.type === "source" ||
             comp.type === "ac_source" ||
             comp.type === "current_source" ||
@@ -695,7 +821,7 @@
       state.selectedEdgeKey = null;
       state.demoMode = false;
       state.demoPaused = false;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, U: 1 };
       clearHighlights();
       pushHistory();
       notifyChange();
@@ -707,7 +833,7 @@
       state.edges.clear();
       state.grounds.clear();
       state.selectedEdgeKey = null;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, U: 1 };
       clearHighlights();
 
       const add = (type, a, b, value = 0) => {
@@ -747,7 +873,7 @@
       }
       state.demoPaused = false;
       state.demoFrozenPhase = 0;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, U: 1 };
       clearHighlights();
 
       for (const item of spec.edges) {
@@ -788,7 +914,7 @@
       state.selectedEdgeKey = null;
       state.demoPaused = false;
       state.demoFrozenPhase = 0;
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1 };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, U: 1 };
       clearHighlights();
 
       for (const comp of circuit.edges) {
@@ -815,7 +941,7 @@
       }
       state.edges = new Map(data.edges);
       state.grounds = new Set(data.grounds);
-      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, ...(data.nextId || {}) };
+      state.nextId = { R: 1, V: 1, W: 1, SW: 1, I: 1, A: 1, VM: 1, ACV: 1, ACI: 1, U: 1, ...(data.nextId || {}) };
       state.selectedEdgeKey = null;
       clearHighlights();
       pushHistory();

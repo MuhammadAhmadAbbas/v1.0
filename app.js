@@ -71,6 +71,40 @@
   const theveninRlSelect = document.getElementById("thevenin-rl-select");
   const theveninResult = document.getElementById("thevenin-result");
   const theveninCanvas = document.getElementById("thevenin-canvas");
+  const btnTheme = document.getElementById("btn-theme");
+  const THEME_STORAGE_KEY = "circuitlab-theme";
+  let lastTheveninResult = null;
+
+  function isLightTheme() {
+    return document.documentElement.dataset.theme === "light";
+  }
+
+  function applyTheme(theme) {
+    const resolved = theme === "light" ? "light" : "dark";
+    if (resolved === "light") {
+      document.documentElement.dataset.theme = "light";
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    if (btnTheme) {
+      btnTheme.textContent = resolved === "light" ? "🌙 Dark" : "☀ Light";
+      btnTheme.setAttribute("aria-pressed", resolved === "light" ? "true" : "false");
+    }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, resolved);
+    } catch (_) {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  const savedTheme = (() => {
+    try {
+      return localStorage.getItem(THEME_STORAGE_KEY);
+    } catch (_) {
+      return null;
+    }
+  })();
+  applyTheme(savedTheme === "light" ? "light" : "dark");
 
   // --------------------------------------------------------------------------
   // Course Circuit Library (8 Prebuilt Circuits)
@@ -402,6 +436,14 @@
     if (comp.type === "switch") {
       const stateText = comp.closed !== false ? "Closed (0 Ω)" : "Open (∞ Ω)";
       html += `<p class="muted">State: <strong>${stateText}</strong></p>`;
+    }
+
+    if (comp.type === "opamp") {
+      html += `
+        <p class="muted">Model: <strong>Ideal Op-Amp</strong> (A<sub>OL</sub> = ∞, V<sub>+</sub> = V<sub>−</sub>, I<sub>in</sub> = 0)</p>
+        <p class="muted">Terminals: <strong>+</strong> (${comp.nPlus}) · <strong>−</strong> (${comp.nMinus}) · <strong>Out</strong> (${comp.nOut})</p>
+        <p class="muted">Tip: Press <kbd>R</kbd> to flip + / − inputs.</p>
+      `;
     }
 
     html += `<div class="inspector-actions">`;
@@ -881,13 +923,24 @@
     const ctx = targetCanvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
+    const isLight = isLightTheme();
+    const bg = isLight ? "#f8fafc" : "#0f172a";
+    const gridColor = isLight ? "rgba(148, 163, 184, 0.45)" : "rgba(51, 65, 85, 0.45)";
+    const axisColor = isLight ? "#64748b" : "#475569";
+    const tickColor = isLight ? "#475569" : "#94a3b8";
+    const labelColor = isLight ? "#0f172a" : "#e2e8f0";
+    const curveColor = isLight ? "#0284c7" : "#38bdf8";
+    const currentColor = isLight ? "#d97706" : "#f59e0b";
+    const lissajousColor = isLight ? "#9333ea" : "#c084fc";
+    const opPointColor = isLight ? "#d97706" : "#fde047";
+
     // Background
-    ctx.fillStyle = "#0f172a";
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     const sol = editor.state.lastSolution;
     if (!sol || sol.error || !graphBranchSelect.value) {
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = tickColor;
       ctx.font = "13px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("Run a circuit to view graph", W / 2, H / 2);
@@ -907,7 +960,7 @@
     const cy = pad.t + ph / 2;
 
     // Gridlines & axes
-    ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 0; i <= 4; i++) {
@@ -953,7 +1006,7 @@
       const toY = (i) => cy - (i / iMax) * (ph / 2);
 
       // Center axes
-      ctx.strokeStyle = "#475569";
+      ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(pad.l, cy);
@@ -963,7 +1016,7 @@
       ctx.stroke();
 
       // Axis ticks
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = tickColor;
       ctx.font = "10px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(`-${vMax.toFixed(1)}V`, pad.l + 10, pad.t + ph + 14);
@@ -973,7 +1026,7 @@
       ctx.fillText(`-${formatCurrentSmart(iMax)}`, pad.l - 4, pad.t + ph);
 
       // Characteristic line
-      ctx.strokeStyle = "#38bdf8";
+      ctx.strokeStyle = curveColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       if (comp.type === "resistor") {
@@ -994,16 +1047,16 @@
       const ox = toX(vOp);
       const oy = toY(iOp);
       ctx.save();
-      ctx.shadowColor = "#fde047";
+      ctx.shadowColor = opPointColor;
       ctx.shadowBlur = 10;
-      ctx.fillStyle = "#fde047";
+      ctx.fillStyle = opPointColor;
       ctx.beginPath();
       ctx.arc(ox, oy, 5, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       // Legend
-      ctx.fillStyle = "#e2e8f0";
+      ctx.fillStyle = labelColor;
       ctx.font = "600 10px Inter, system-ui, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText(`DC V–I: ${comp.label}  ● Op. Point`, pad.l, 14);
@@ -1025,7 +1078,7 @@
 
     if (graphAcMode.value === "time") {
       // Time-Domain over 2 cycles (0 .. 2/f)
-      ctx.strokeStyle = "#475569";
+      ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(pad.l, cy);
@@ -1039,7 +1092,7 @@
       const iScale = iPeak > 1e-12 ? iPeak : 1;
 
       // v(t) in sky blue
-      ctx.strokeStyle = "#38bdf8";
+      ctx.strokeStyle = curveColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
@@ -1054,7 +1107,7 @@
       ctx.stroke();
 
       // i(t) in amber
-      ctx.strokeStyle = "#f59e0b";
+      ctx.strokeStyle = currentColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
@@ -1069,7 +1122,7 @@
       ctx.stroke();
 
       // Axis ticks & legend
-      ctx.fillStyle = "#94a3b8";
+      ctx.fillStyle = tickColor;
       ctx.font = "10px Inter, system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText("0 ms", pad.l, pad.t + ph + 14);
@@ -1077,13 +1130,13 @@
       ctx.fillText(`${(2 * periodMs).toFixed(1)} ms`, pad.l + pw - 14, pad.t + ph + 14);
 
       ctx.textAlign = "left";
-      ctx.fillStyle = "#38bdf8";
+      ctx.fillStyle = curveColor;
       ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 14);
-      ctx.fillStyle = "#f59e0b";
+      ctx.fillStyle = currentColor;
       ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l + 115, 14);
     } else {
       // V-I Lissajous Curve
-      ctx.strokeStyle = "#475569";
+      ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.moveTo(pad.l, cy);
@@ -1096,7 +1149,7 @@
       const iScale = iPeak > 1e-12 ? iPeak : 1;
       const steps = 160;
 
-      ctx.strokeStyle = "#c084fc";
+      ctx.strokeStyle = lissajousColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
@@ -1110,7 +1163,7 @@
       }
       ctx.stroke();
 
-      ctx.fillStyle = "#e2e8f0";
+      ctx.fillStyle = labelColor;
       ctx.font = "600 10px Inter, system-ui, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText(`AC V–I Lissajous: ${comp.label} (Δθ = ${deltaDeg.toFixed(1)}°)`, pad.l, 14);
@@ -1200,10 +1253,12 @@
 
   function renderMaxPowerCurve(th) {
     if (!th || th.error || th.isIdealVoltagePort || th.isOpenPort || !Number.isFinite(th.rTh)) {
+      lastTheveninResult = null;
       theveninCanvas.hidden = true;
       return;
     }
 
+    lastTheveninResult = th;
     theveninCanvas.hidden = false;
     const W = 280;
     const H = 190;
@@ -1213,7 +1268,17 @@
     const ctx = theveninCanvas.getContext("2d");
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = "#0f172a";
+    const isLight = isLightTheme();
+    const bg = isLight ? "#f8fafc" : "#0f172a";
+    const gridColor = isLight ? "rgba(148, 163, 184, 0.45)" : "rgba(51, 65, 85, 0.45)";
+    const axisColor = isLight ? "#64748b" : "#475569";
+    const tickColor = isLight ? "#475569" : "#94a3b8";
+    const curveColor = isLight ? "#0284c7" : "#38bdf8";
+    const peakColor = isLight ? "#059669" : "#34d399";
+    const peakGuideColor = isLight ? "rgba(5, 150, 105, 0.55)" : "rgba(52, 211, 153, 0.55)";
+    const opColor = isLight ? "#d97706" : "#fde047";
+
+    ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
     const pad = { l: 44, r: 14, t: 24, b: 26 };
@@ -1227,7 +1292,7 @@
     const toY = (p) => pad.t + ph - (p / (pPeak * 1.15)) * ph;
 
     // Gridlines
-    ctx.strokeStyle = "rgba(51, 65, 85, 0.45)";
+    ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let i = 0; i <= 4; i++) {
@@ -1241,7 +1306,7 @@
     ctx.stroke();
 
     // Axes
-    ctx.strokeStyle = "#475569";
+    ctx.strokeStyle = axisColor;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.moveTo(pad.l, pad.t);
@@ -1250,7 +1315,7 @@
     ctx.stroke();
 
     // P_L(R) curve
-    ctx.strokeStyle = "#38bdf8";
+    ctx.strokeStyle = curveColor;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
     const steps = 140;
@@ -1269,7 +1334,7 @@
     const pkY = toY(th.pMax);
     ctx.save();
     ctx.setLineDash([4, 3]);
-    ctx.strokeStyle = "rgba(52, 211, 153, 0.55)";
+    ctx.strokeStyle = peakGuideColor;
     ctx.beginPath();
     ctx.moveTo(pkX, pad.t + ph);
     ctx.lineTo(pkX, pkY);
@@ -1277,9 +1342,9 @@
     ctx.restore();
 
     ctx.save();
-    ctx.shadowColor = "#34d399";
+    ctx.shadowColor = peakColor;
     ctx.shadowBlur = 10;
-    ctx.fillStyle = "#34d399";
+    ctx.fillStyle = peakColor;
     ctx.beginPath();
     ctx.arc(pkX, pkY, 4.8, 0, Math.PI * 2);
     ctx.fill();
@@ -1289,16 +1354,16 @@
     const opX = toX(th.rLoad);
     const opY = toY(th.pLoad);
     ctx.save();
-    ctx.shadowColor = "#fde047";
+    ctx.shadowColor = opColor;
     ctx.shadowBlur = 10;
-    ctx.fillStyle = "#fde047";
+    ctx.fillStyle = opColor;
     ctx.beginPath();
     ctx.arc(opX, opY, 4.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
     // Labels & legend
-    ctx.fillStyle = "#94a3b8";
+    ctx.fillStyle = tickColor;
     ctx.font = "10px Inter, system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.fillText("0Ω", pad.l, pad.t + ph + 14);
@@ -1308,9 +1373,9 @@
     ctx.fillText(formatPower(pPeak), pad.l - 4, pkY + 3);
 
     ctx.textAlign = "left";
-    ctx.fillStyle = "#34d399";
+    ctx.fillStyle = peakColor;
     ctx.fillText("● Pmax (Rth)", pad.l, 13);
-    ctx.fillStyle = "#fde047";
+    ctx.fillStyle = opColor;
     ctx.fillText("● Your RL", pad.l + 92, 13);
   }
 
@@ -1471,35 +1536,6 @@
     } else {
       quizFeedback.innerHTML = `<div class="quiz-fail">❌ <strong>Try Again</strong> — True value: ${formatNum(trueVal, unit)}</div>`;
     }
-  });
-
-  // Topbar Dropdowns (File ▾ & Tools ▾ with click-outside-to-close)
-  function closeAllDropdowns() {
-    for (const menu of document.querySelectorAll(".dropdown-menu")) {
-      menu.hidden = true;
-    }
-    for (const tog of document.querySelectorAll(".dropdown-toggle")) {
-      tog.setAttribute("aria-expanded", "false");
-    }
-  }
-
-  for (const tog of document.querySelectorAll(".dropdown-toggle")) {
-    tog.addEventListener("click", (e) => {
-      e.stopPropagation();
-      const menu = tog.nextElementSibling;
-      const willOpen = menu.hidden;
-      closeAllDropdowns();
-      menu.hidden = !willOpen;
-      tog.setAttribute("aria-expanded", String(willOpen));
-    });
-  }
-
-  for (const item of document.querySelectorAll(".dropdown-item")) {
-    item.addEventListener("click", () => closeAllDropdowns());
-  }
-
-  document.addEventListener("click", (e) => {
-    if (!e.target.closest(".dropdown")) closeAllDropdowns();
   });
 
   // --------------------------------------------------------------------------
@@ -1831,6 +1867,19 @@
     syncPulseButtonUI();
     editor.render();
   });
+
+  // Theme Toggle (Light / Dark)
+  if (btnTheme) {
+    btnTheme.addEventListener("click", () => {
+      const next = isLightTheme() ? "dark" : "light";
+      applyTheme(next);
+      editor.render();
+      renderGraph();
+      if (!theveninCanvas.hidden && lastTheveninResult) {
+        renderMaxPowerCurve(lastTheveninResult);
+      }
+    });
+  }
 
   // Help Modal & Global Shortcuts (Space = Run/Stop, Esc = Close Help, Resize)
   document.getElementById("btn-help").addEventListener("click", () => {

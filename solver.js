@@ -90,6 +90,7 @@
     );
     const ammeters = nonWireComponents.filter((cItem) => cItem.type === "ammeter");
     const voltmeters = nonWireComponents.filter((cItem) => cItem.type === "voltmeter");
+    const opamps = nonWireComponents.filter((cItem) => cItem.type === "opamp");
 
     const allVoltageSources = [...dcVoltageSources, ...acVoltageSources];
     const allCurrentSources = [...dcCurrentSources, ...acCurrentSources];
@@ -182,6 +183,12 @@
 
     for (const g of grounds) find(g);
     for (const comp of components) {
+      if (comp.type === "opamp") {
+        find(comp.nPlus);
+        find(comp.nMinus);
+        find(comp.nOut);
+        continue;
+      }
       find(comp.n1);
       find(comp.n2);
       if (isShort(comp)) {
@@ -272,12 +279,70 @@
     }
 
     // ------------------------------------------------------------------------
+    // Step 1b-opamp: Validate Ideal Op-Amp terminals
+    // ------------------------------------------------------------------------
+    const nonOpampTouchedNodes = new Set();
+    for (const comp of components) {
+      if (comp.type === "opamp" || comp.type === "voltmeter") continue;
+      nonOpampTouchedNodes.add(getNodeIdx(comp.n1));
+      nonOpampTouchedNodes.add(getNodeIdx(comp.n2));
+    }
+    const opampTerminalNodes = new Set();
+    for (const op of opamps) {
+      const pIdx = getNodeIdx(op.nPlus);
+      const mIdx = getNodeIdx(op.nMinus);
+      const oIdx = getNodeIdx(op.nOut);
+      opampTerminalNodes.add(pIdx);
+      opampTerminalNodes.add(mIdx);
+      opampTerminalNodes.add(oIdx);
+
+      if (pIdx !== 0 && !nonOpampTouchedNodes.has(pIdx)) {
+        return makeError(
+          `Floating Op-Amp input: ${op.label} has an unconnected '+' input. Connect it to a signal or Ground.`,
+          [op.id],
+          [op.nPlus]
+        );
+      }
+      if (mIdx !== 0 && !nonOpampTouchedNodes.has(mIdx)) {
+        return makeError(
+          `Floating Op-Amp input: ${op.label} has an unconnected '−' input. Connect feedback or Ground.`,
+          [op.id],
+          [op.nMinus]
+        );
+      }
+      if (pIdx === mIdx) {
+        return makeError(
+          `Shorted Op-Amp inputs: ${op.label} has both '+' and '−' inputs connected to the same electrical node (${nodeMap.get(op.nPlus)}).`,
+          [op.id],
+          [op.nPlus, op.nMinus]
+        );
+      }
+      if (oIdx === 0) {
+        return makeError(
+          `Op-Amp output shorted to Ground: ${op.label} output cannot be connected directly to GND.`,
+          [op.id],
+          [op.nOut]
+        );
+      }
+    }
+
+    // ------------------------------------------------------------------------
     // Step 1c: Validate connectivity (floating / disconnected nodes & branches)
     // ------------------------------------------------------------------------
     const adj = new Map();
     for (let i = 0; i <= nodeCount; i++) adj.set(i, []);
 
     for (const comp of conductingComponents) {
+      if (comp.type === "opamp") {
+        const p = getNodeIdx(comp.nPlus);
+        const m = getNodeIdx(comp.nMinus);
+        const o = getNodeIdx(comp.nOut);
+        adj.get(p).push({ neighbor: o, comp });
+        adj.get(o).push({ neighbor: p, comp });
+        adj.get(m).push({ neighbor: o, comp });
+        adj.get(o).push({ neighbor: m, comp });
+        continue;
+      }
       const a = getNodeIdx(comp.n1);
       const b = getNodeIdx(comp.n2);
       adj.get(a).push({ neighbor: b, comp });
@@ -296,9 +361,16 @@
       }
     }
 
-    const disconnectedComps = conductingComponents.filter(
-      (cItem) => !visited.has(getNodeIdx(cItem.n1)) || !visited.has(getNodeIdx(cItem.n2))
-    );
+    const disconnectedComps = conductingComponents.filter((cItem) => {
+      if (cItem.type === "opamp") {
+        return (
+          !visited.has(getNodeIdx(cItem.nPlus)) ||
+          !visited.has(getNodeIdx(cItem.nMinus)) ||
+          !visited.has(getNodeIdx(cItem.nOut))
+        );
+      }
+      return !visited.has(getNodeIdx(cItem.n1)) || !visited.has(getNodeIdx(cItem.n2));
+    });
     if (disconnectedComps.length > 0) {
       const unvisitedNodes = [];
       for (let i = 1; i <= nodeCount; i++) {
@@ -323,6 +395,7 @@
     const danglingNodes = [];
     const danglingComps = [];
     for (let i = 1; i <= nodeCount; i++) {
+      if (opampTerminalNodes.has(i)) continue;
       const incident = adj.get(i);
       if (incident.length === 1) {
         danglingNodes.push(...(nodeToGridKeys.get(i) || []));
@@ -362,7 +435,8 @@
 
     const N = activeNodeCount;
     const M = voltageBranches.length;
-    const size = N + M;
+    const P = opamps.length;
+    const size = N + M + P;
 
     if (size === 0) {
       return makeError("All nodes are connected to ground.");
@@ -376,6 +450,7 @@
     const unknownLabels = [];
     for (let i = 1; i <= N; i++) unknownLabels.push(`V(N${i})`);
     for (const s of voltageBranches) unknownLabels.push(`I(${s.label})`);
+    for (const op of opamps) unknownLabels.push(`I(${op.label})`);
 
     const stampConductance = (n1Key, n2Key, gVal) => {
       const a = getActiveIdx(n1Key);
@@ -421,6 +496,19 @@
       if (to > 0) z[to - 1] = cAdd(z[to - 1], ph);
     }
 
+    // Stamp Ideal Op-Amps: +I_out in KCL at nOut, and V(+) - V(-) = 0 constraint row
+    opamps.forEach((op, k) => {
+      const m = N + M + k;
+      const p = getActiveIdx(op.nPlus);
+      const n = getActiveIdx(op.nMinus);
+      const o = getActiveIdx(op.nOut);
+
+      if (o > 0) A[o - 1][m].re += 1;
+      if (p > 0) A[m][p - 1].re += 1;
+      if (n > 0) A[m][n - 1].re -= 1;
+      z[m] = c(0, 0);
+    });
+
     // ------------------------------------------------------------------------
     // Step 3: Solve A * x = z using Complex Gauss-Jordan with partial pivoting
     // ------------------------------------------------------------------------
@@ -429,10 +517,11 @@
       !x ||
       x.some((val) => !Number.isFinite(val.re) || !Number.isFinite(val.im))
     ) {
-      return makeError(
-        "Circuit could not be solved (singular matrix). Check for conflicting voltage source loops or floating subcircuits.",
-        allVoltageSources.map((s) => s.id)
-      );
+      const msg =
+        opamps.length > 0
+          ? "Circuit could not be solved (singular matrix). Check for an Op-Amp missing negative feedback / ground reference, or conflicting voltage source loops."
+          : "Circuit could not be solved (singular matrix). Check for conflicting voltage source loops or floating subcircuits.";
+      return makeError(msg, [...allVoltageSources, ...opamps].map((s) => s.id));
     }
 
     // ------------------------------------------------------------------------
@@ -551,6 +640,23 @@
           im: iDeliv.im,
         });
       }
+    });
+
+    opamps.forEach((op, k) => {
+      const iRaw = x[N + M + k];
+      const iOut = c(-iRaw.re, -iRaw.im);
+      const mag = cAbs(iOut);
+      branchCurrents.push({
+        label: op.label,
+        type: "Ideal Op-Amp",
+        from: "Internal",
+        to: nodeMap.get(op.nOut),
+        current: isAC ? mag : iOut.re,
+        mag,
+        phaseDeg: cPhaseDeg(iOut),
+        re: iOut.re,
+        im: iOut.im,
+      });
     });
 
     const isConnectedToSolved = (gridKey) => {
