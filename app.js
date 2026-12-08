@@ -291,11 +291,12 @@
   // --------------------------------------------------------------------------
   // Editor Initialization
   // --------------------------------------------------------------------------
-  const editor = window.CircuitEditor.createEditor(canvas, {
+  let editor = null;
+  editor = window.CircuitEditor.createEditor(canvas, {
     onSelectionChange: (comp) => {
       renderInspector(comp);
-      syncTheveninSelect();
-      if (comp && editor.state.lastSolution && !editor.state.lastSolution.error) {
+      if (editor) syncTheveninSelect();
+      if (comp && editor && editor.state.lastSolution && !editor.state.lastSolution.error) {
         const opt = Array.from(graphBranchSelect.options).find((o) => o.value === comp.label);
         if (opt) {
           graphBranchSelect.value = comp.label;
@@ -1180,6 +1181,7 @@
   // Thevenin / Norton Equivalent & Maximum Power Transfer Analyzer
   // --------------------------------------------------------------------------
   function syncTheveninSelect() {
+    if (!editor) return;
     const prev = theveninRlSelect.value;
     theveninRlSelect.innerHTML = `<option value="">— Choose Load Resistor (RL) —</option>`;
     for (const comp of editor.state.edges.values()) {
