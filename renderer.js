@@ -44,6 +44,8 @@
     dotCore: "#fef9c3",
     acDotGlow: "#c084fc",
     acDotCore: "#f3e8ff",
+    pulseDotCore: "#ffffff",
+    pulseDotStroke: null,
     preview: "rgba(56, 189, 248, 0.48)",
   };
 
@@ -79,10 +81,12 @@
     legendBorder: "#cbd5e1",
     legendText: "#0f172a",
     currentBadge: "#0284c7",
-    dotGlow: "#f59e0b",
-    dotCore: "#fef08a",
-    acDotGlow: "#9333ea",
-    acDotCore: "#e9d5ff",
+    dotGlow: "rgba(217, 119, 6, 0.55)",
+    dotCore: "#d97706",
+    acDotGlow: "rgba(126, 34, 206, 0.5)",
+    acDotCore: "#7e22ce",
+    pulseDotCore: "#0f172a",
+    pulseDotStroke: "#ffffff",
     preview: "rgba(2, 132, 199, 0.48)",
   };
 
@@ -250,12 +254,32 @@
     return lerpColor(stops[2], stops[3], (t - 0.66) / 0.34);
   }
 
+  function formatCompactPower(watts) {
+    const abs = Math.abs(watts);
+    if (abs < 1e-3) return `${(watts * 1e6).toFixed(0)} µW`;
+    if (abs < 1) return `${(watts * 1e3).toFixed(1)} mW`;
+    return `${watts.toFixed(2)} W`;
+  }
+
+  function powerToHeatmapColor(ratio) {
+    const t = Math.max(0, Math.min(1, ratio));
+    const stops = [
+      [56, 189, 248],  // #38bdf8 Cool Blue
+      [16, 185, 129],  // #10b981 Teal/Green
+      [245, 158, 11],  // #f59e0b Amber
+      [239, 68, 68],   // #ef4444 Hot Red
+    ];
+    if (t <= 0.33) return lerpColor(stops[0], stops[1], t / 0.33);
+    if (t <= 0.66) return lerpColor(stops[1], stops[2], (t - 0.33) / 0.33);
+    return lerpColor(stops[2], stops[3], (t - 0.66) / 0.34);
+  }
+
   function drawHeatmapLegend(ctx, vMax, logicalHeight) {
     const COLORS = getThemeColors();
     const x = 14;
-    const y = logicalHeight - 36;
-    const w = 156;
-    const h = 24;
+    const y = logicalHeight - 46;
+    const w = 196;
+    const h = 34;
 
     ctx.save();
     ctx.fillStyle = COLORS.legendBg;
@@ -269,19 +293,23 @@
 
     const grad = ctx.createLinearGradient(x + 36, 0, x + w - 42, 0);
     grad.addColorStop(0, "#38bdf8");
-    grad.addColorStop(0.33, "#2dd4bf");
+    grad.addColorStop(0.33, "#10b981");
     grad.addColorStop(0.66, "#f59e0b");
     grad.addColorStop(1, "#ef4444");
     ctx.fillStyle = grad;
-    ctx.fillRect(x + 34, y + 8, w - 76, 8);
+    ctx.fillRect(x + 34, y + 7, w - 76, 7);
 
     ctx.fillStyle = COLORS.legendText;
     ctx.font = "600 10px Inter, system-ui, sans-serif";
     ctx.textBaseline = "middle";
     ctx.textAlign = "left";
-    ctx.fillText("0V", x + 8, y + 12);
+    ctx.fillText("0V", x + 8, y + 11);
     ctx.textAlign = "right";
-    ctx.fillText(`${vMax.toFixed(1)}V`, x + w - 8, y + 12);
+    ctx.fillText(`${vMax.toFixed(1)}V`, x + w - 8, y + 11);
+
+    ctx.textAlign = "center";
+    ctx.font = "600 9.5px Inter, system-ui, sans-serif";
+    ctx.fillText("Cool → Hot (Resistor P = I²R)", x + w / 2, y + 25);
     ctx.restore();
   }
 
@@ -589,6 +617,7 @@
     );
     const nodeMagByName = new Map();
     let vMax = 1;
+    let pMin = Infinity;
     let pMax = 0;
     const resistorHeat = new Map();
 
@@ -607,8 +636,10 @@
         const iMag = flow ? Math.abs(flow.current) : 0;
         const power = iMag * iMag * comp.value;
         resistorHeat.set(key, power);
+        if (power < pMin) pMin = power;
         if (power > pMax) pMax = power;
       }
+      if (!Number.isFinite(pMin)) pMin = 0;
     }
 
     // Build per-vertex edge adjacency for smart badge placement
@@ -661,12 +692,19 @@
         const vMag = nodeMagByName.get(nodeName) ?? 0;
         heatmapColor = voltageToHeatmapColor(vMag, vMax);
       }
-      const heatRatio =
-        heatmapActive && comp.type === "resistor" && pMax > 1e-12
-          ? (resistorHeat.get(key) || 0) / pMax
-          : null;
+      let heatRatio = null;
+      let heatPower = null;
+      if (heatmapActive && comp.type === "resistor") {
+        const power = resistorHeat.get(key) || 0;
+        heatPower = power;
+        if (pMax - pMin > 1e-12) {
+          heatRatio = (power - pMin) / (pMax - pMin);
+        } else {
+          heatRatio = pMax > 1e-12 ? 0.5 : 0;
+        }
+      }
 
-      drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio, placedBoxes);
+      drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio, placedBoxes, heatPower);
     }
 
     // 5. Animated glowing current dots (or splitting/recombining pulse badges in Demo mode)
@@ -709,10 +747,16 @@
           ctx.save();
           ctx.shadowColor = pulseColor;
           ctx.shadowBlur = 14;
-          ctx.fillStyle = "#ffffff";
+          ctx.fillStyle = COLORS.pulseDotCore;
           ctx.beginPath();
           ctx.arc(dx, dy, 5.5, 0, Math.PI * 2);
           ctx.fill();
+          if (COLORS.pulseDotStroke) {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = COLORS.pulseDotStroke;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+          }
 
           // Floating current pill badge attached to moving pulse
           const badge = formatPulseBadge(br.mag);
@@ -1057,7 +1101,7 @@
     ctx.restore();
   }
 
-  function drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio, placedBoxes = null) {
+  function drawComponent(ctx, comp, p1, p2, isSelected, isError, flow, vmReading, heatmapColor, heatRatio, placedBoxes = null, heatPower = null) {
     const COLORS = getThemeColors();
     const mx = (p1.x + p2.x) / 2;
     const my = (p1.y + p2.y) / 2;
@@ -1089,14 +1133,18 @@
     if (comp.colorOverride) strokeColor = comp.colorOverride;
     if (heatmapColor) strokeColor = heatmapColor;
     if (heatRatio !== null && heatRatio !== undefined && comp.type === "resistor" && !isError) {
-      strokeColor = heatRatio > 0.65 ? "#ef4444" : heatRatio > 0.25 ? "#f59e0b" : "#94a3b8";
+      strokeColor = powerToHeatmapColor(heatRatio);
     }
 
     if (isError) strokeColor = COLORS.error;
 
     ctx.save();
     ctx.strokeStyle = strokeColor;
-    ctx.lineWidth = isSelected || isError ? 3.2 : 2.4;
+    const heatWidth =
+      heatRatio !== null && heatRatio !== undefined && comp.type === "resistor"
+        ? 2.4 + 1.6 * heatRatio
+        : 2.4;
+    ctx.lineWidth = isSelected || isError ? Math.max(3.2, heatWidth) : heatWidth;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
 
@@ -1106,9 +1154,9 @@
     } else if (isError) {
       ctx.shadowColor = COLORS.error;
       ctx.shadowBlur = 10;
-    } else if (heatRatio !== null && heatRatio !== undefined && comp.type === "resistor" && heatRatio > 0.03) {
-      ctx.shadowColor = heatRatio > 0.5 ? "rgba(239, 68, 68, 0.95)" : "rgba(245, 158, 11, 0.85)";
-      ctx.shadowBlur = 6 + 20 * heatRatio;
+    } else if (heatRatio !== null && heatRatio !== undefined && comp.type === "resistor" && heatRatio > 0.02) {
+      ctx.shadowColor = strokeColor;
+      ctx.shadowBlur = 5 + 18 * heatRatio;
     }
 
     if (comp.type === "wire") {
@@ -1145,10 +1193,14 @@
       ctx.lineTo(e2.x, e2.y);
       ctx.stroke();
 
+      const resLine2 =
+        heatPower !== null && heatPower !== undefined
+          ? `${currentLine ? `${currentLine} · ` : ""}${formatCompactPower(heatPower)}`
+          : currentLine;
       drawLabel(
         ctx,
         `${comp.label} (${formatCompactResistance(comp.value)})`,
-        currentLine,
+        resLine2,
         mx,
         my,
         horizontal,

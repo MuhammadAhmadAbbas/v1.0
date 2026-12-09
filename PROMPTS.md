@@ -1,339 +1,294 @@
-# Prompt Log — DC Circuit Nodal Analyzer
+# Prompt Log — CircuitLab Studio
 
-A clean, phase-wise log of all project prompts, outcomes, and verified requirements.
+A plain, beginner-friendly log of all project prompts, written in everyday words without technical or programming terms.
 
 ---
 
 ## Prompt Index
 
-| Phase | Title | Key Files |
+| Phase | Title | Files Changed |
 | :--- | :--- | :--- |
-| Phase 1 | 1.1 Initial Single-Page Grid & Nodal Analysis Prototype | `index.html`, `style.css`, `app.js` |
-| Phase 1 | 1.2 Modularize App & Complete MNA Solver | `index.html`, `style.css`, `solver.js`, `app.js` |
-| Phase 1 | 1.3 Circuit Validation & UI Error Highlighting | `solver.js`, `app.js`, `style.css` |
-| Phase 1 | 1.4 Complex Phasor MNA Solver for AC Voltage & Current Sources | `solver.js` |
-| Phase 2 | 2.1 Interactive HTML5 Canvas Schematic Editor & Dark-Mode Theme | `editor.js`, `renderer.js`, `solver.js`, `app.js`, `index.html`, `style.css` |
-| Phase 2 | 2.2 Zoom In, Zoom Out & Pan Canvas Support | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
-| Phase 2 | 2.3 Ideal DC Current Source, Ammeter & Voltmeter | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
-| Phase 2 | 2.4 Real-Time Simulation Animation & Live Switch Toggling | `renderer.js`, `editor.js`, `app.js` |
-| Phase 2 | 2.5 AC Voltage & Current Source Palette, IEC Symbols & Phasor Results | `index.html`, `renderer.js`, `editor.js`, `app.js` |
-| Phase 2 | 2.6 AC Oscillating Current Animation | `renderer.js` |
-| Phase 2 | 2.7 Current Division Pulse Simulation & Dynamic Calculation Steps | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
-| Phase 2 | 2.8 Infinite Pan-and-Zoom Schematic Grid | `editor.js`, `renderer.js` |
-| Phase 2 | 2.9 Synchronized Split & Merge Current Pulse Timing | `renderer.js` |
-| Phase 2 | 2.10 Voltage Heatmap & Resistor Thermal Glow | `index.html`, `editor.js`, `renderer.js`, `app.js` |
-| Phase 2 | 2.11 Live Inspector Sliders & Instant Re-Solve | `editor.js`, `style.css`, `app.js` |
-| Phase 3 | 3.1 Learning Lab Panel (Library, Check My Answer, & MNA Math Inspector) | `index.html`, `style.css`, `editor.js`, `app.js` |
-| Phase 3 | 3.2 Power Table & Interactive Hover Probe | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
-| Phase 3 | 3.3 Clickable 14-Circuit DC & AC Self-Test Suite | `tests.js`, `index.html`, `style.css`, `editor.js`, `app.js` |
-| Phase 3 | 3.4 Prebuilt AC Example Circuits in Course Library | `editor.js`, `app.js` |
-| Phase 3 | 3.5 V–I & Waveform Graph Tab (DC V–I & AC Time-Domain / Lissajous) | `index.html`, `style.css`, `app.js` |
-| Phase 3 | 3.6 Full-Screen V–I & Waveform Graph Toggle Overlay | `index.html`, `style.css`, `app.js` |
-| Phase 3 | 3.7 Thevenin / Norton Equivalent & Maximum Power Transfer Analyzer | `solver.js`, `index.html`, `style.css`, `app.js` |
-| Phase 4 | 4.1 UI Polish, Help Modal & Edge-Case Review | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
-| Phase 4 | 4.2 Viva & Teacher Presentation Guides | `solver.js`, `index.html`, `style.css`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
-| Phase 4 | 4.3 Professional EDA Toolbar, Icon Palette & Typography | `index.html`, `style.css` |
-| Phase 4 | 4.4 CAD Engineering Grid, Floating Zoom HUD & Status Bar | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
-| Phase 4 | 4.5 Simulation KPI Tiles, Toast Notifications & Responsive Polish | `index.html`, `style.css`, `app.js` |
-| Phase 4 | 4.6 Compact 2-Column Categorized Palette & Focus Canvas Mode | `index.html`, `style.css`, `app.js` |
-| Phase 4 | 4.7 Unified Right Sidebar (Pinned Inspector + 5-Tab Panel) | `index.html`, `style.css`, `app.js` |
-| Phase 4 | 4.8 Single-Row Top Toolbar with File ▾ & Tools ▾ Dropdowns | `index.html`, `style.css`, `app.js` |
+| Phase 1 | 1.1 First Simple Circuit Grid Webpage | `index.html`, `style.css`, `app.js` |
+| Phase 1 | 1.2 Organize Files & Full Circuit Calculator | `index.html`, `style.css`, `solver.js`, `app.js` |
+| Phase 1 | 1.3 Catch Circuit Mistakes & Show Red Warnings | `solver.js`, `app.js`, `style.css` |
+| Phase 1 | 1.4 Add AC Power Calculations | `solver.js` |
+| Phase 2 | 2.1 Proper Circuit Symbols, Dark Blueprint Look & Undo/Save | `editor.js`, `renderer.js`, `solver.js`, `app.js`, `index.html`, `style.css` |
+| Phase 2 | 2.2 Zoom In, Zoom Out & Move the Board Around | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
+| Phase 2 | 2.3 Add Current Source, Ammeter & Voltmeter | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
+| Phase 2 | 2.4 Moving Electricity Dots & Live Switch Clicking | `renderer.js`, `editor.js`, `app.js` |
+| Phase 2 | 2.5 AC Buttons, Wave Symbols & AC Value Boxes | `index.html`, `renderer.js`, `editor.js`, `app.js` |
+| Phase 2 | 2.6 Back-and-Forth Moving Dots for AC | `renderer.js` |
+| Phase 2 | 2.7 Current Splitting Pulses & Step-by-Step Math | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
+| Phase 2 | 2.8 Unlimited Drawing Space | `editor.js`, `renderer.js` |
+| Phase 2 | 2.9 Keep Split Current Pulses in Sync | `renderer.js` |
+| Phase 2 | 2.10 Voltage Color Map & Glowing Hot Resistors | `index.html`, `editor.js`, `renderer.js`, `app.js` |
+| Phase 2 | 2.11 Live Value Sliders | `editor.js`, `style.css`, `app.js` |
+| Phase 3 | 3.1 Learning Lab (Examples, Answer Checker & Math View) | `index.html`, `style.css`, `editor.js`, `app.js` |
+| Phase 3 | 3.2 Power Table & Mouse Hover Readings | `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js` |
+| Phase 3 | 3.3 Clickable Built-In Test Circuits | `tests.js`, `index.html`, `style.css`, `editor.js`, `app.js` |
+| Phase 3 | 3.4 Ready-Made AC Example Circuits | `editor.js`, `app.js` |
+| Phase 3 | 3.5 Voltage–Current & Wave Graph Tab | `index.html`, `style.css`, `app.js` |
+| Phase 3 | 3.6 Full-Screen Graph View | `index.html`, `style.css`, `app.js` |
+| Phase 3 | 3.7 Thevenin / Norton & Max Power Finder | `solver.js`, `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.1 Smooth Screen Fit & Help Window | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
+| Phase 4 | 4.2 Presentation & Viva Explanation | `solver.js`, `index.html`, `style.css`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
+| Phase 4 | 4.3 Cleaner Buttons & Component Icons | `index.html`, `style.css` |
+| Phase 4 | 4.4 Better Grid Lines, Board Zoom Box & Bottom Info Bar | `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js` |
+| Phase 4 | 4.5 Summary Boxes & Quick Pop-Up Messages | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.6 Two-Column Left Panel & Focus Mode | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.7 Combined Right Panel with Tabs | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.8 One-Row Top Bar with Dropdown Menus | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.9 Separate One-Click Top Buttons | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.10 Light Mode & Dark Mode Switch | `index.html`, `style.css`, `renderer.js`, `app.js` |
+| Phase 4 | 4.11 Fix Overlapping Names & Voltage Tags | `renderer.js`, `editor.js` |
+| Phase 4 | 4.12 Bigger, Clearer Left Buttons | `index.html`, `style.css` |
+| Phase 4 | 4.13 Add Op-Amp Component & Op-Amp Test Circuits | `index.html`, `style.css`, `editor.js`, `renderer.js`, `solver.js`, `tests.js`, `app.js` |
+| Phase 4 | 4.14 Maximize Center Drawing Board & Stack Right Panel Vertically | `style.css` |
+| Phase 4 | 4.15 Interactive Zoom, Hover & Full-Wave Graph Controls | `index.html`, `style.css`, `app.js` |
+| Phase 4 | 4.16 Clearer Light Mode Dots & Slower Graph Pointer | `renderer.js`, `app.js` |
+| Phase 4 | 4.17 Clearer Color Difference Between Resistors in Heatmap | `renderer.js` |
 
 ---
 
-## Phase 1: Core Architecture, MNA Solver & Validation
+## Phase 1: Basic Circuit Board & Calculator
 
-### 1.1 Initial Single-Page Grid & Nodal Analysis Prototype
-- **Goal:** Build the initial plain HTML/CSS/JS schematic grid and nodal analysis solver supporting one DC source and two resistors in series.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 1.1 First Simple Circuit Grid Webpage
 - **Prompt:**
-  > Build a single-page web app in plain HTML, CSS and JavaScript. Show a grid where I can place a DC voltage source, resistors, a ground and wires, connect them, and set their values. Add a Run button that solves the circuit with nodal analysis and prints every node voltage and branch current. Start with the simplest version that works for one source and two resistors in series, and explain the code structure before writing it.
-- **Outcome:** Built the initial plain HTML/CSS/JS app with an interactive 9×6 grid, component inspector, Union-Find wire merging, Modified Nodal Analysis solver, and **Load Series Example** button.
+  > Make a simple webpage with a grid where I can place a DC battery, resistors, a ground symbol, and wires, connect them together, and type in their numbers. Add a Run button that calculates the circuit and shows the voltage at each corner and the current in each part. Start simple with one battery and two resistors in a line, and explain how the page is organized.
+- **Outcome:** Built the first working grid webpage with a side editor, a Run button, and a **Load Series Example** button.
 
-### 1.2 Modularize App & Complete MNA Solver
-- **Goal:** Split the app into modular files and implement a well-commented Modified Nodal Analysis (MNA) solver that exposes raw matrix/vector outputs.
-- **Context / Files:** `index.html`, `style.css`, `solver.js`, `app.js`
+### 1.2 Organize Files & Full Circuit Calculator
 - **Prompt:**
-  > Refactor the code into modular files: index.html, style.css, solver.js, and app.js. In solver.js, implement a complete Modified Nodal Analysis (MNA) solver (G * V = I extended for ideal DC voltage sources) using Gaussian elimination with partial pivoting.
-  >
-  > Merge connected wire segments into electrical nodes using BFS/Union-Find, assigning Ground as node 0.
-  > Return every node voltage, every branch current (with sign/direction), and the raw A (conductance/MNA) matrix, z (RHS) vector, and x (solution) vector so we can inspect them later.
-  > Keep the code well-commented so I can explain every step of the solver.
-- **Outcome:** Extracted the solver into `solver.js` (`window.CircuitSolver`) with Union-Find node merging, MNA matrix stamping, Gauss-Jordan elimination with partial pivoting, and raw `A`, `z`, `x`, and `unknownLabels` outputs.
+  > Split the project into clean separate files for the page layout, styling, calculator, and controls. Make sure the calculator joins connected wires together, treats Ground as 0 V, and calculates every corner voltage and part current accurately. Also keep the math steps visible and add clear notes so I can understand how every part works.
+- **Outcome:** Separated the math calculator into `solver.js` with clear comments and full voltage, current, and equation outputs.
 
-### 1.3 Circuit Validation & UI Error Highlighting
-- **Goal:** Validate circuits before solving and highlight problematic components/nodes in the UI instead of crashing or outputting `NaN`/`Infinity`.
-- **Context / Files:** `solver.js`, `app.js`, `style.css`
+### 1.3 Catch Circuit Mistakes & Show Red Warnings
 - **Prompt:**
-  > Update solver.js to validate the circuit before solving and return clear, human-readable error messages (and highlight the problematic components/nodes in the UI) for these cases:
-  >
-  > Missing ground (no Ground component in the circuit).
-  > Floating or disconnected nodes/components that have no closed path to ground.
-  > Shorted voltage source (a voltage source connected directly across itself/ground, or two unequal voltage sources connected in parallel).
-  > Zero-ohm or negative resistor values. Do not crash or output NaN/Infinity on invalid circuits.
-- **Outcome:** Added pre-solve validation in `solver.js` (missing ground, invalid/non-positive resistors, self-shorted and parallel voltage sources, BFS + degree checks for floating/disconnected nodes, and finite-value guards) returning `errorEdges` and `errorNodes` for red UI highlighting.
+  > Make the calculator check for common circuit mistakes before running and show clear, friendly error messages while highlighting the problem parts in red:
+  > - Forgetting to put a Ground on the board.
+  > - Leaving a wire or part loose with no closed loop back to Ground.
+  > - Shorting a battery directly across itself or connecting two different batteries directly side by side.
+  > - Typing 0 or a negative number for a resistor. Never freeze or show weird broken numbers.
+- **Outcome:** Added safety checks that catch broken circuits and highlight problem wires, corners, and parts in red.
 
-### 1.4 Complex Phasor MNA Solver for AC Voltage & Current Sources
-- **Goal:** Extend `solver.js` to solve single-frequency AC circuits with both AC voltage and AC current sources using complex phasor MNA.
-- **Context / Files:** `solver.js`
+### 1.4 Add AC Power Calculations
 - **Prompt:**
-  > now i want to add an ac source option as well so give me prompts regardind it to execute it properly and also update teh solver so that accurate calculations are done regarding the ac source remember both current and voltage source
-- **Outcome:** Upgraded `solver.js` with complex arithmetic (`cAdd`, `cSub`, `cMul`, `cDiv`, `fromPolar`) and `gaussianEliminationComplex`, adding `ac_source` and `ac_current_source` stamping, mixed DC/AC and multi-frequency validation, and `mag ∠ phaseDeg` outputs while preserving full DC compatibility.
+  > I also want to add AC power sources, so please update the calculator so it can solve AC circuits accurately for both AC voltage sources and AC current sources.
+- **Outcome:** Upgraded `solver.js` to calculate AC circuits (including voltage magnitude and angle) while keeping DC circuits working as before.
 
 ---
 
-## Phase 2: Interactive Canvas Editor, Components & Simulation Animation
+## Phase 2: Drawing Board, Parts & Flow Animation
 
-### 2.1 Interactive HTML5 Canvas Schematic Editor & Dark-Mode Theme
-- **Goal:** Upgrade the grid into an interactive HTML5 Canvas schematic editor with dark-mode engineering styling, switch support, Undo/Redo, and JSON/PNG export.
-- **Context / Files:** `editor.js`, `renderer.js`, `solver.js`, `app.js`, `index.html`, `style.css`
+### 2.1 Proper Circuit Symbols, Dark Blueprint Look & Undo/Save
 - **Prompt:**
-  > Build editor.js and renderer.js to upgrade the grid into an interactive HTML5 Canvas schematic editor with a clean dark-mode engineering theme:
-  >
-  > Components: DC Voltage Source (+ / - clearly marked), Resistor (zig-zag symbol), Wire, Ground, and Switch (open/closed).
-  > Click-to-place on grid, drag to draw orthogonal wires, press R to rotate 90°, Delete/Backspace to delete selected component, and click a component to edit its value (V or Ω) or toggle a switch.
-  > Add Undo/Redo (Ctrl+Z / Ctrl+Y) with a history stack, plus Save JSON, Load JSON, and Export PNG buttons.
-- **Outcome:** Created `renderer.js` (HiDPI Canvas rendering, dark-mode theme, schematic symbols, node badges, PNG export) and `editor.js` (click-to-place, orthogonal wire dragging, `R` rotation, `Delete`/`Backspace`, `Ctrl+Z`/`Ctrl+Y` history stack, JSON save/load); updated `solver.js` for open/closed switches.
+  > Upgrade the drawing area into a nice dark-colored engineering board with proper circuit symbols:
+  > - Parts: DC Battery (with + and − shown), Resistor (zig-zag line), Wire, Ground, and Switch (open or closed).
+  > - Let me click to place parts, drag to draw neat right-angle wires, press R to turn a part, press Delete to remove a part, and click any part to change its number or flip a switch.
+  > - Add Undo/Redo buttons, Save and Load buttons for my circuit, and a button to save an image of my drawing.
+- **Outcome:** Created the drawing board (`renderer.js`) and interactive controls (`editor.js`) with symbols, Undo/Redo, Save/Load, and PNG image download.
 
-### 2.2 Zoom In, Zoom Out & Pan Canvas Support
-- **Goal:** Add smooth camera zoom (`0.4x`–`3.0x`) and pan controls to the schematic canvas with accurate world/screen coordinate conversion.
-- **Context / Files:** `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js`
+### 2.2 Zoom In, Zoom Out & Move the Board Around
 - **Prompt:**
-  > Update renderer.js and editor.js to add smooth Zoom In, Zoom Out, and Pan support on the schematic canvas:
-  >
-  > Camera Transform (zoom and panX, panY):
-  > Support mouse wheel zoom centered on the mouse cursor position (clamped between 0.4x and 3.0x).
-  > Add Zoom In (+), Zoom Out (-), and Reset View (100%) buttons in the top toolbar, along with a live zoom percentage indicator (e.g., 125%).
-  > Support panning by dragging with the middle mouse button or holding Space + Left-Click drag (or a Pan tool toggle).
-  > Accurate Coordinate Conversion:
-  > Create helper functions screenToWorld(x, y) and worldToScreen(x, y) so placing components, drawing wires, selecting/hovering items, and snap-to-grid continue to work accurately at every zoom level.
-  > Scale stroke widths, grid dots/lines, and labels cleanly so circuits remain sharp when zoomed in (support window.devicePixelRatio if not already enabled).
-  >
-  > Keep all existing editing, simulation, and animation features working without breaking mouse hit-testing.
-- **Outcome:** Added `state.camera` (`zoom`, `panX`, `panY`), `screenToWorld`, `worldToScreen`, cursor-anchored wheel zoom, middle-mouse/`Space`+drag/Pan-tool panning, and zoom-scaled hit-testing in `editor.js`; applied camera transform on top of HiDPI scaling in `renderer.js`; added `+`, `−`, `Reset`, live `%` badge, and Pan tool in `index.html`, `style.css`, and `app.js`.
+  > Add smooth zoom and move controls to the drawing board:
+  > - Let me use the mouse wheel to zoom in and out where my pointer is.
+  > - Add +, −, and Reset View buttons along with a zoom percentage number.
+  > - Let me drag the board around with the middle mouse button, by holding Space + dragging, or with a Pan button.
+  > - Make sure clicking, placing parts, and snapping to grid dots still work accurately at every zoom level, and keep lines and text sharp when zoomed in.
+- **Outcome:** Added smooth mouse-wheel zooming, dragging to pan around, and crisp drawing at every zoom level.
 
-### 2.3 Ideal DC Current Source, Ammeter & Voltmeter
-- **Goal:** Add Ideal DC Current Source, Ideal Ammeter (0 Ω), and Ideal Voltmeter (∞ Ω) to the MNA solver, canvas renderer, and schematic editor.
-- **Context / Files:** `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js`
+### 2.3 Add Current Source, Ammeter & Voltmeter
 - **Prompt:**
-  > Add three new placeable components to both solver.js (MNA solver) and editor.js / renderer.js (schematic editor & canvas):
-  >
-  > Ideal DC Current Source:
-  > Draw an IEC/IEEE circle symbol with a clear direction arrow showing conventional current flow (from − tail to + head) and an editable value in Amps / mA.
-  > In solver.js, stamp it directly into the MNA right-hand-side I vector (-Is at the leaving node, +Is at the entering node).
-  > Validation: if either terminal is floating or the current source has no closed return path, show a clear error (e.g., "Open-circuited current source") instead of NaN.
-  > Ideal Ammeter (0 Ω, placed in series):
-  > Draw a circle labeled A with + and − terminals.
-  > In solver.js, model it as a 0 V ideal voltage source in MNA so it introduces zero voltage drop and directly solves for the exact branch current I_ammeter.
-  > Display the live signed current reading (e.g., 6.00 mA) directly on/next to the ammeter when the simulation runs.
-  > Ideal Voltmeter (∞ Ω, placed in parallel):
-  > Draw a circle labeled V with + and − terminals.
-  > In solver.js, model it as an open circuit (draws 0 A and does not affect the circuit), and compute its reading as V(+) - V(-) from the solved node voltages.
-  > Display the live voltage reading (e.g., 6.00 V) directly on/next to the voltmeter when the simulation runs.
-  > Validation: if either terminal is unconnected/floating, display --- or a clear warning.
-  >
-  > Keep all existing components (DC Voltage Source, Resistor, Wire, Ground, Switch), undo/redo, save/load, and error checks working
-- **Outcome:** Added RHS `z` stamping and open-circuit validation for `current_source`, `0 V` MNA branch modeling for `ammeter`, and `∞ Ω` open-circuit node-difference readings (with `---` floating warning) for `voltmeter` in `solver.js`; added IEC/IEEE symbols, live readings, and tool/inspector support in `renderer.js`, `editor.js`, `index.html`, and `app.js`.
+  > Add three new parts I can place on the board:
+  > - **Current Source:** Draw a circle with an arrow showing current direction and let me edit its Amps or mA value. If it is left open with no return path, show a clear warning message.
+  > - **Ammeter:** Draw a circle with an A and +/− marks. Put it in a path to measure current without changing the circuit, and show its current reading right next to it.
+  > - **Voltmeter:** Draw a circle with a V and +/− marks. Put it across two points to measure voltage without drawing current, and show the voltage reading right next to it (or "---" if one side isn't connected).
+- **Outcome:** Added Current Source, Ammeter, and Voltmeter with live readings directly on the board.
 
-### 2.4 Real-Time Simulation Animation & Live Switch Toggling
-- **Goal:** Animate conventional current flow along all wires and components, display live node voltages and branch currents, and support toggling switches mid-simulation.
-- **Context / Files:** `renderer.js`, `editor.js`, `app.js`
+### 2.4 Moving Electricity Dots & Live Switch Clicking
 - **Prompt:**
-  > In renderer.js and app.js, add real-time simulation animation when the circuit is solved:
-  >
-  > Draw moving glowing dots along all wires and components showing conventional current direction (+ to -) and speed/size scaled logarithmically to current magnitude (so both mA and A are clearly visible).
-  > Show live voltage labels at every node and current labels on every branch.
-  > Allow clicking any Switch while the simulation is running to toggle it open/closed and immediately re-solve and update the animation without stopping.
-- **Outcome:** Added `computeEdgeFlows` (post-order DFS KCL propagation across wires) and a `requestAnimationFrame` loop in `renderer.js` with logarithmically scaled glowing current dots, live node voltage badges, and branch current labels; added `onLiveSwitchToggle` in `editor.js` and `app.js` to re-solve and update the animation live.
+  > When I run a circuit, show glowing dots moving along the wires and parts to show which way current is flowing. Make the dots faster and bigger for larger currents and slower for tiny currents. Show live voltage tags on corners and current numbers on each branch, and let me click any Switch while the circuit is running to turn it on or off right away.
+- **Outcome:** Added moving current dots, live corner voltage tags, branch current labels, and instant switch toggling while running.
 
-### 2.5 AC Voltage & Current Source Palette, IEC Symbols & Phasor Results
-- **Goal:** Add AC voltage and AC current source tools, IEC sine-wave symbols, RMS/Hz/Phase Inspector inputs, and phasor results display.
-- **Context / Files:** `index.html`, `renderer.js`, `editor.js`, `app.js`
+### 2.5 AC Buttons, Wave Symbols & AC Value Boxes
 - **Prompt:**
-  > Update index.html, renderer.js, editor.js, and app.js to add AC Voltage Source (ac_source) and AC Current Source (ac_current_source) tools to the palette. Draw IEC sine-wave circle symbols (with +/− for AC voltage and a sine/arrow for AC current), allow editing Amplitude/RMS, Frequency (Hz), and Phase (°) in the Inspector, and display magnitude ∠ phase° in the Simulation Results and Power Analysis tables when result.isAC is true.
-- **Outcome:** Added `ac_source` and `ac_current_source` tools in `index.html`, IEC sine-wave symbols and complex `computeEdgeFlows` in `renderer.js`, `updateSelectedProps` and `R`-flip in `editor.js`, and RMS/Hz/Phase Inspector fields, `mag ∠ phase°` tables, and real power $P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `app.js`.
+  > Add AC Voltage Source and AC Current Source buttons to the left panel. Draw standard circle wave symbols for them, let me edit their voltage/current, frequency (Hz), and phase angle (°) in the side box, and show the AC angle results in the tables when running an AC circuit.
+- **Outcome:** Added AC Voltage and AC Current buttons, wave symbols, frequency/angle inputs, and AC results in the tables.
 
-### 2.6 AC Oscillating Current Animation
-- **Goal:** Animate alternating current sinusoidally in `renderer.js` when solving AC circuits.
-- **Context / Files:** `renderer.js`
+### 2.6 Back-and-Forth Moving Dots for AC
 - **Prompt:**
-  > Update renderer.js so AC circuits animate oscillating current dots (or phasor direction) cleanly, and add 3 AC test cases to tests.js (AC voltage divider, AC current source with parallel resistors, and two out-of-phase AC voltage sources at 0° and 90°) plus an error test for mixing DC and AC sources.
-- **Outcome:** Updated `renderer.js` so `isAC` circuits animate back-and-forth sinusoidal dot oscillation (`Math.sin(timestampSec * omegaVisual + phaseRad)`) reflecting phase differences while DC circuits retain unidirectional flow.
+  > When running an AC circuit, make the glowing electricity dots wiggle back and forth like alternating current instead of flowing one way, and add a few AC test circuits plus an error warning if someone mixes DC and AC sources together.
+- **Outcome:** Added back-and-forth oscillating dots for AC circuits and a clear warning if DC and AC sources are mixed.
 
-### 2.7 Current Division Pulse Simulation & Dynamic Calculation Steps
-- **Goal:** Add splitting/recombining current pulses with floating pill badges (`2.4A`, `1.6A`, `0.8A`) and synchronized 4-step Calculation Steps for any DC circuit on the grid.
-- **Context / Files:** `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js`
+### 2.7 Current Splitting Pulses & Step-by-Step Math
 - **Prompt:**
-  > Add a "Current Division Demo" mode... + Update index.html, renderer.js, editor.js, and app.js so the Pulse & Badge Simulation and Calculation Steps work for every DC circuit built on the grid (not just the 24 V demo), and keep the user's drawn circuit intact when clicking Simulate Current Division.
-- **Outcome:** Added `computePulseSchedule` in `renderer.js` (BFS hop depths from `source` and `current_source` `+` terminals), **Pulse Flow** & **Simulate Current Division** buttons in `index.html`, `buildDynamicCalculationSteps` + **Pause/Play/Replay** in `app.js`, and moved the **24 V, 8-Resistor Puzzle** to #12 in `COURSE_LIBRARY`.
+  > Add a Current Division demo mode that sends colored pulses with current number tags along the wires so students can watch current split at junctions and join back together. Make it work for any DC circuit drawn on the board without erasing the user's circuit, and show step-by-step calculation notes alongside it.
+- **Outcome:** Added **Pulse Flow** and **Current Division** modes with moving current number tags and step-by-step calculation notes.
 
-### 2.8 Infinite Pan-and-Zoom Schematic Grid
-- **Goal:** Remove the fixed `9×6` grid bounds so users can pan and place/drag components across an infinite coordinate plane.
-- **Context / Files:** `editor.js`, `renderer.js`
+### 2.8 Unlimited Drawing Space
 - **Prompt:**
-  > Remove the fixed 9×6 inBounds(x, y) restriction in editor.js so components, wires, and grounds can be placed at any integer grid coordinate (x, y) (including negative coordinates when panning). Update renderer.js to compute the visible world coordinate range (minGx..maxGx, minGy..maxGy) from state.camera...
-- **Outcome:** Updated `inBounds()` and unbounded wire-drag coordinates in `editor.js`, and updated `renderer.js` to dynamically render grid lines, dots, ground symbols, and node badges across `minGx..maxGx`, `minGy..maxGy`.
+  > Remove the fixed grid size limit so I can pan around and place parts anywhere on an open grid without running out of space.
+- **Outcome:** Removed the grid boundary limit so users can pan and build anywhere on the board.
 
-### 2.9 Synchronized Split & Merge Current Pulse Timing
-- **Goal:** Ensure divided currents along parallel branches of different segment lengths split and recombine at the exact same instant.
-- **Context / Files:** `renderer.js`
+### 2.9 Keep Split Current Pulses in Sync
 - **Prompt:**
-  > Update computePulseSchedule and the demoMode pulse renderer in renderer.js so that divided currents along parallel branches always split from a junction and merge at the downstream junction at the exact same time, even when one branch has more wire segments than the other...
-- **Outcome:** Updated `computePulseSchedule` in `renderer.js` to collapse non-branching series chains into branch paths `A → ... → B`, compute longest-path topological levels on the junction DAG, and interpolate pulses smoothly across each branch's shared `[tStart, tEnd]` window.
+  > When current splits into two parallel paths and one path is longer than the other, adjust the pulse timing so both pulses still split apart and meet back at the next corner at the exact same time.
+- **Outcome:** Synchronized pulse timing so parallel branches split and rejoin at the exact same moment regardless of wire length.
 
-### 2.10 Voltage Heatmap & Resistor Thermal Glow
-- **Goal:** Add a canvas Heatmap mode coloring nodes/wires by voltage (`0 V → Vmax`) and glowing resistors by dissipated power ($P = I^2 R$).
-- **Context / Files:** `index.html`, `editor.js`, `renderer.js`, `app.js`
+### 2.10 Voltage Color Map & Glowing Hot Resistors
 - **Prompt:**
-  > Update index.html, style.css, renderer.js, and app.js to add a Voltage Heatmap & Resistor Thermal Glow interface mode...
-- **Outcome:** Added `#btn-heatmap` in `index.html`/`app.js`, `heatmapMode` in `editor.js`, and `voltageToHeatmapColor`, `drawHeatmapLegend`, and $P/P_{\max}$ resistor thermal aura in `renderer.js`.
+  > Add a Heatmap button that colors wires and corners from cool blue (0 V) to hot red (highest voltage), and makes resistors glow brighter when they use more power.
+- **Outcome:** Added the **Heatmap** button with voltage-colored wires, glowing resistors, and a color legend.
 
-### 2.11 Live Inspector Sliders & Instant Re-Solve
-- **Goal:** Add synchronized range sliders in the Inspector that re-solve and update the entire UI live while dragging without flooding Undo history.
-- **Context / Files:** `editor.js`, `style.css`, `app.js`
+### 2.11 Live Value Sliders
 - **Prompt:**
-  > Update editor.js and app.js to add Live Inspector Sliders for real-time interactive tuning...
-- **Outcome:** Added `#comp-slider` in `app.js` (`1–10k Ω` / `0–50 V/A` auto-expanding) and `updateSelectedValue(val, commitHistory)` in `editor.js` so `input` drags re-solve live and `change` commits one clean Undo step.
+  > Add sliders in the side Inspector box so I can drag a resistor or power source value up and down and watch all the voltages, currents, and animations update immediately as I drag.
+- **Outcome:** Added smooth sliders in the Inspector that update the entire circuit live while dragging.
 
 ---
 
-## Phase 3: Learning Features, Power Analysis & Automated Testing
+## Phase 3: Learning Tools, Power & Built-In Tests
 
-### 3.1 Learning Lab Panel (Library, Check My Answer, & MNA Math Inspector)
-- **Goal:** Add a collapsible Learning Lab panel with prebuilt course circuits, a 1%-tolerance answer checker, and a live MNA matrix inspector.
-- **Context / Files:** `index.html`, `style.css`, `editor.js`, `app.js`
+### 3.1 Learning Lab (Examples, Answer Checker & Math View)
 - **Prompt:**
-  > Add three cohesive learning features in a collapsible side panel:
-  >
-  > Course Circuit Library: A dropdown of 6–10 prebuilt circuits (Series, Parallel, Voltage Divider, Wheatstone Bridge, Multi-Source) that load directly onto the grid.
-  > "Check My Answer" Mode: Lets the user enter their hand-calculated voltage for a selected node or current for a selected resistor, checks it within 1% tolerance, and shows ✅ Correct or ❌ Try Again with the true value.
-  > Live MNA Matrix Inspector: A "Show Solver Math" tab that renders the exact G·V = I (MNA) matrix equations and step-by-step node voltages for the currently running circuit.
-- **Outcome:** Added `loadCircuitSpec` in `editor.js` and built the collapsible **Learning Lab** card in `index.html`, `style.css`, and `app.js` with an 8-circuit Course Circuit Library, 1%-tolerance `Check My Answer` quiz mode, and `Show Solver Math` tab displaying `A · x = z` and step-by-step results.
+  > Add a Learning Lab panel on the side with three helpful study tools:
+  > - A dropdown list of ready-made class circuits (Series, Parallel, Voltage Divider, Bridge, Multi-Source) that load straight onto the board.
+  > - A "Check My Answer" box where a student can type their hand-calculated voltage or current and see if it is within 1% of the right answer.
+  > - A "Solver Math" tab that shows the full math equations and step-by-step node voltages for the current circuit.
+- **Outcome:** Built the Learning Lab with ready-made sample circuits, a 1% answer checker, and step-by-step math equations.
 
-### 3.2 Power Table & Interactive Hover Probe
-- **Goal:** Add a live Power Analysis table verifying conservation of power and an interactive floating multimeter hover probe.
-- **Context / Files:** `renderer.js`, `editor.js`, `index.html`, `style.css`, `app.js`
+### 3.2 Power Table & Mouse Hover Readings
 - **Prompt:**
-  > Add a Power & Probe feature:
-  >
-  > A live Power Table listing each component, its voltage drop (V), current (mA/A), and power (mW/W via P = V * I). At the bottom, show Total Power Supplied vs. Total Power Dissipated to verify conservation of power (0.00% error).
-  > An interactive Hover Probe: hovering the mouse over any wire or node displays a floating multimeter tooltip with its exact node voltage (relative to Ground) and branch current.
-- **Outcome:** Exported `computeEdgeFlows` from `renderer.js`, added `buildPowerAnalysis` in `app.js` to display per-component `ΔV`, `I`, `P`, and `Total Supplied vs. Total Dissipated` (`0.00%` error), and wired `onHoverProbe` in `editor.js` + `#probe-tooltip` in `index.html`/`style.css`/`app.js`.
+  > Add a Power Table showing each part's voltage drop, current, and power, plus a total at the bottom comparing power supplied vs. power used. Also show a small floating box with the exact voltage and current whenever I hover my mouse over a wire or corner.
+- **Outcome:** Added the Power Analysis table and floating mouse-hover multimeter readout.
 
-### 3.3 Clickable 14-Circuit DC & AC Self-Test Suite
-- **Goal:** Create an automated 14-circuit self-test suite where every test row can be clicked to load and simulate directly on the grid.
-- **Context / Files:** `tests.js`, `index.html`, `style.css`, `editor.js`, `app.js`
+### 3.3 Clickable Built-In Test Circuits
 - **Prompt:**
-  > Create a tests.js file... + add 3 AC test cases + Update tests.js, renderer.js, editor.js, style.css, and app.js so every row in the Self-Tests results table is clickable to load that exact circuit onto the grid and run runSimulation().
-- **Outcome:** Created `tests.js` (`window.CircuitTests.runAll()`) with 10 DC and 4 AC test cases returning `circuit` snapshots; added `loadTestCircuit` in `editor.js` and clickable `.test-row` handlers in `app.js` and `style.css`.
+  > Create a built-in list of DC and AC self-test circuits to verify the calculator works properly, and let me click any row in the test results table to load that exact circuit onto the board and run it.
+- **Outcome:** Added the clickable **Self-Tests** suite in `tests.js`.
 
-### 3.4 Prebuilt AC Example Circuits in Course Library
-- **Goal:** Add 3 prebuilt AC circuits to the Course Circuit Library with automatic simulation on load.
-- **Context / Files:** `editor.js`, `app.js`
+### 3.4 Ready-Made AC Example Circuits
 - **Prompt:**
-  > Update COURSE_LIBRARY in app.js (and loadCircuitSpec in editor.js if needed to support freq and phase) to add three prebuilt AC example circuits:
-  > AC Voltage Divider (10 V ∠ 0°, 50 Hz, 2 kΩ + 3 kΩ) — demonstrates 6.00 V ∠ 0° at the midpoint.
-  > AC Current Source Parallel Network (2 A ∠ 0°, 50 Hz across 3 Ω || 6 Ω) — demonstrates AC current division (1.333 A and 0.667 A).
-  > Two Out-of-Phase AC Sources (10 V ∠ 0° and 10 V ∠ 90°, 50 Hz with resistors) — demonstrates complex phasor addition (∠ 45° phase shift). Make sure loading any AC example from the dropdown automatically runs the simulation and displays the phasor voltages and currents.
-- **Outcome:** Updated `loadCircuitSpec` in `editor.js` to apply `{ freq, phase }` options and added circuits `9`–`11` to `COURSE_LIBRARY` in `app.js`, running the solver automatically on load.
+  > Add three ready-made AC example circuits to the Learning Lab list (an AC voltage divider, an AC current divider, and two out-of-phase AC sources) and make them run automatically as soon as I pick one.
+- **Outcome:** Added 3 AC example circuits to the Learning Lab dropdown that solve automatically on load.
 
-### 3.5 V–I & Waveform Graph Tab (DC V–I & AC Time-Domain / Lissajous)
-- **Goal:** Add an interactive Canvas graph tab inside Learning Lab for DC V–I characteristics and AC waveforms/Lissajous curves.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 3.5 Voltage–Current & Wave Graph Tab
 - **Prompt:**
-  > Add a "V–I & Waveform Graph" tab inside the Learning Lab panel (using an HTML5 <canvas> with the same dark-mode engineering theme) so users can analyze graphs for both DC and AC circuits...
-- **Outcome:** Added the **V–I & Graph** tab (`#graph-canvas`, `#graph-branch-select`, `#graph-ac-mode`) plotting DC linear $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ marker, AC 2-cycle $v(t)$ & $i(t)$ waveforms, and AC $V$–$I$ Lissajous curves with live updates on run, selection, or switch toggle.
+  > Add a Graph tab inside the Learning Lab so I can pick any part and see its Voltage vs. Current line for DC circuits, or its wave curve over time for AC circuits.
+- **Outcome:** Added the **V–I Graph** tab supporting DC lines, AC time waves, and AC loop curves.
 
-### 3.6 Full-Screen V–I & Waveform Graph Toggle Overlay
-- **Goal:** Add a top-bar **V–I Graph** toggle button opening a full-screen graph overlay when selected and closing it when unselected.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 3.6 Full-Screen Graph View
 - **Prompt:**
-  > Update index.html, style.css, and app.js to add a top-bar V–I Graph toggle button (#btn-vi-graph) that opens the V–I & Waveform Graph across the whole screen (full-screen overlay) when selected, and hides/disables it when unselected...
-- **Outcome:** Added `#btn-vi-graph` and `#graph-fullscreen-modal` below `.topbar` with synchronized branch/AC-mode selectors and responsive `renderGraphTo` HiDPI rendering.
+  > Add a V–I Graph button in the top bar that opens the graph across the whole screen when clicked, and closes it when clicked again.
+- **Outcome:** Added the top-bar **V–I Graph** toggle for full-screen graph viewing.
 
-### 3.7 Thevenin / Norton Equivalent & Maximum Power Transfer Analyzer
-- **Goal:** Compute Thevenin ($V_{\text{th}}, R_{\text{th}}$), Norton ($I_{\text{N}}, R_{\text{N}}$), and Maximum Power Transfer ($P_{\max}$) with explicit user selection of the Load Resistor ($R_L$).
-- **Context / Files:** `solver.js`, `index.html`, `style.css`, `app.js`
+### 3.7 Thevenin / Norton & Max Power Finder
 - **Prompt:**
-  > Add a Thevenin / Norton Equivalent & Maximum Power Transfer analyzer to the Learning Lab (and Resistor Inspector) where the user must choose the Load Resistor (RL) first before forming the equivalent circuit...
-- **Outcome:** Added `computeTheveninNorton` in `solver.js` (`1e12 Ω` open-circuit probe for $V_{\text{th}}$, `0 V` ammeter for $I_{\text{N}}$, ideal-voltage-port `R_th = 0 Ω` handling), `#thevenin-rl-select` + **Use as $R_L$ → Thevenin** in the Inspector, and `renderMaxPowerCurve` plotting $P_L(R)$ from $0$ to $3 R_{\text{th}}$ with peak and operating-point markers.
+  > Add a Thevenin / Norton tab where I choose which resistor is my load resistor first, and then it calculates the simplified equivalent circuit, max power transfer, and draws the power curve showing where my resistor sits.
+- **Outcome:** Added the **Thevenin** tab and **Use as R_L → Thevenin** button with the max power curve.
 
 ---
 
-## Phase 4: UI Polish, Documentation & Viva Preparation
+## Phase 4: Polish, Layout & New Components
 
-### 4.1 UI Polish, Help Modal & Edge-Case Review
-- **Goal:** Ensure responsive canvas resizing, add a keyboard shortcuts help modal with `Space` Run/Stop support, and harden UI edge cases without altering solver logic.
-- **Context / Files:** `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js`
+### 4.1 Smooth Screen Fit & Help Window
 - **Prompt:**
-  > Review all files for UI polish and edge cases: ensure the canvas resizes cleanly, keyboard shortcuts (R, Delete, Ctrl+Z, Space to Run/Stop) are listed in a small help modal, and no console errors appear when loading, clearing, or editing circuits. Keep all existing solver logic intact.
-- **Outcome:** Added `min-width: 0; overflow: hidden;` on `.canvas-panel`, `window.resize` re-rendering, a `ctx.rect` fallback for `ctx.roundRect`, a **? Help** modal (`#help-modal`) with `Space` Run/Stop and `Esc` close support, and guards for `<select>` focus, empty quiz targets, and tooltip cleanup on Clear/Load.
+  > Check the whole page for small bugs and layout issues: make sure the drawing board resizes cleanly with the window, add a "?" Help window listing all keyboard shortcuts (like R, Delete, Undo, Space), and make sure clearing or loading circuits never leaves old pop-ups stuck on screen.
+- **Outcome:** Added automatic window resizing, the **? Help** shortcuts window, and clean state resets.
 
-### 4.2 Viva & Teacher Presentation Guides
-- **Goal:** Document plain-English explanations of the MNA solver, likely viva questions, and every UI/module function for teacher presentation.
-- **Context / Files:** `solver.js`, `index.html`, `style.css`, `renderer.js`, `editor.js`, `tests.js`, `app.js`
+### 4.2 Presentation & Viva Explanation
 - **Prompt:**
-  > read my solver.js file and prepare me for my 10-minute viva... / now with reference to the webpade we developed explain each and every component of the website all functions so that i can explain all the features to my teacher
-- **Outcome:** Produced a structured viva walkthrough of `solver.js` (Union-Find node merging, MNA stamping, Gauss-Jordan partial pivoting, validation, and 5 Q&As) plus a full component-by-component and function-by-function presentation guide across all files.
+  > Read through my calculator and webpage files and prepare a clear, simple explanation of how the math and every button on the website work so I can explain the whole project to my teacher in a 10-minute presentation.
+- **Outcome:** Documented plain-English viva and feature explanations in `PROJECT_GUIDE.md`.
 
-### 4.3 Professional EDA Toolbar, Icon Palette & Typography
-- **Goal:** Redesign the UI into a grouped dark-mode EDA studio interface with SVG component icons and tabular engineering typography.
-- **Context / Files:** `index.html`, `style.css`
+### 4.3 Cleaner Buttons & Component Icons
 - **Prompt:**
-  > Redesign index.html and style.css into a cohesive, international-grade dark-mode EDA studio interface: Grouped Top Toolbar, Icon-Enhanced Component Palette, Engineering Typography & Custom Scrollbars...
-- **Outcome:** Grouped the top bar into pill containers (History, Zoom, File, Simulations, Lab/Help), added inline SVG icons + color accents + shortcut badges to all 13 palette tools, and applied `tabular-nums` and custom dark scrollbars.
+  > Restyle the top bar and left panel into a clean modern studio look: group related top buttons together, add small clear pictures (icons) next to every component name, and make the numbers line up neatly in tables.
+- **Outcome:** Grouped toolbar buttons, added icons to all palette components, and aligned table numbers.
 
-### 4.4 CAD Engineering Grid, Floating Zoom HUD & Status Bar
-- **Goal:** Add CAD-style spatial cues (major/minor grid, origin crosshair, empty hint, floating Zoom HUD, and bottom status bar).
-- **Context / Files:** `index.html`, `style.css`, `renderer.js`, `editor.js`, `app.js`
+### 4.4 Better Grid Lines, Board Zoom Box & Bottom Info Bar
 - **Prompt:**
-  > Upgrade the canvas workspace in index.html, style.css, renderer.js, editor.js, and app.js with CAD-style spatial cues: Major/Minor Engineering Grid, Floating Canvas Zoom HUD, Bottom Status Bar...
-- **Outcome:** Added 5-cell major gridlines, `(0, 0)` origin crosshair, and empty-canvas hint in `renderer.js`, a floating glassmorphic `.canvas-zoom-hud`, and a `28px` `.statusbar` showing live `(x, y)` grid coordinates, active tool, angle, and solver status.
+  > Make the drawing grid easier to read with slightly stronger lines every 5 squares and a subtle `(0,0)` center mark. Move the zoom buttons into a small floating box at the bottom-right of the board, and add a thin bar at the very bottom showing my mouse grid position, selected tool, angle, and status.
+- **Outcome:** Added major/minor gridlines, `(0,0)` center mark, floating zoom box, and bottom status bar.
 
-### 4.5 Simulation KPI Tiles, Toast Notifications & Responsive Polish
-- **Goal:** Add simulation KPI summary tiles, auto-fading toast notifications, active glow states, and laptop breakpoints.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 4.5 Summary Boxes & Quick Pop-Up Messages
 - **Prompt:**
-  > Polish the feedback and results experience in index.html, style.css, and app.js: KPI Summary Tiles, Non-Intrusive Toast Notifications, Smooth Panel & Button Transitions...
-- **Outcome:** Added 3-tile `.kpi-grid` (`Nodes`, `Total Power`, `Mode`) above results, `showToast` notifications (`2.5 s`), `focus-visible` rings, active button glows, and `1280px`/`1020px` responsive breakpoints.
+  > Add three summary boxes at the top of Results showing total Nodes, Total Power, and DC/AC Mode, add small quick pop-up messages when I save or run a circuit, and make sure everything still fits nicely on smaller laptop screens.
+- **Outcome:** Added KPI summary boxes, auto-fading toast notifications, and laptop screen sizing.
 
-### 4.6 Compact 2-Column Categorized Palette & Focus Canvas Mode
-- **Goal:** Group the 13 palette tools into a compact 2-column grid and add a distraction-free Focus Canvas (`F`) mode.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 4.6 Two-Column Left Panel & Focus Mode
 - **Prompt:**
-  > Update index.html, style.css, and app.js to organize the left component palette into compact categorized sections with a 2-column icon+label grid... Add a Focus Canvas (F) toggle button in the top bar that collapses both sidebars...
-- **Outcome:** Grouped `#tool-list` into **Tools**, **Sources**, and **Elements & Meters** using `.tool-grid-2`, added `#btn-focus` and `F` shortcut toggling `.workspace.focus-mode`, and documented `F` in `#help-modal`.
+  > Organize the left component buttons into neat sections with two columns so I don't have to scroll to find parts, and add a Focus button (key F) in the top bar that hides the side panels so the drawing board gets more room.
+- **Outcome:** Grouped the left panel into 2-column sections and added **Focus (`F`)** mode.
 
-### 4.7 Unified Right Sidebar (Pinned Inspector + 5-Tab Panel)
-- **Goal:** Eliminate vertical sidebar scrolling by uniting Simulation Results and Learning Lab into one 5-tab panel below a pinned Inspector.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 4.7 Combined Right Panel with Tabs
 - **Prompt:**
-  > Refactor the right sidebar in index.html, style.css, and app.js so Inspector stays pinned at the top and Simulation Results + Learning Lab share a single 5-tab workspace (Results, Library & Quiz, Solver Math, V–I Graph, Thevenin)...
-- **Outcome:** Merged `#results-card` into `#learning-panel` (**Analysis & Lab**) with 5 tabs (`Results`, `Library & Quiz`, `Solver Math`, `V–I Graph`, `Thevenin`) and auto-switching on **Run**, **Self-Tests**, and **Use as $R_L$ → Thevenin**.
+  > Keep the part editor box pinned at the top of the right side, and combine the Results and Learning Lab into one tabbed box right below it so I can switch between Results, Library & Quiz, Math, Graphs, and Thevenin without scrolling.
+- **Outcome:** Combined Results and Learning Lab into a single 5-tab card below the pinned Inspector.
 
-### 4.8 Single-Row Top Toolbar with `File ▾` & `Tools ▾` Dropdowns
-- **Goal:** Fit all primary actions on a single horizontal row using clean dropdown menus for secondary File and Tools actions.
-- **Context / Files:** `index.html`, `style.css`, `app.js`
+### 4.8 One-Row Top Bar with Dropdown Menus
 - **Prompt:**
-  > Streamline .topbar in index.html, style.css, and app.js so all primary actions fit on one clean horizontal row on standard laptop screens: keep Undo / Redo, ▶ Run, Pulse Flow, Heatmap, V–I Graph, and Current Division directly visible, and group Save JSON, Load JSON, Export PNG under a File ▾ dropdown and Load Series Example, Run Self-Tests, Clear under a Tools ▾ dropdown...
-- **Outcome:** Added `.dropdown` menus (`#btn-file-menu`, `#btn-tools-menu`) with click-outside-to-close in `app.js` and removed duplicate topbar zoom controls (kept in `.canvas-zoom-hud`).
+  > Make all the top bar buttons fit neatly on one single row on a laptop screen by keeping the main simulation buttons visible and putting File actions and extra Tools into small dropdown menus.
+- **Outcome:** Grouped secondary actions into `File ▾` and `Tools ▾` dropdowns.
+
+### 4.9 Separate One-Click Top Buttons
+- **Prompt:**
+  > Remove the File and Tools dropdown menus from the top bar and turn every action into its own separate button so everything works in one direct click.
+- **Outcome:** Replaced dropdown menus with separate 1-click buttons across the top bar.
+
+### 4.10 Light Mode & Dark Mode Switch
+- **Prompt:**
+  > Add a Light / Dark theme button in the top bar that switches the whole website, drawing board, and graphs between a bright light mode and dark mode, and remembers my choice when I reload the page.
+- **Outcome:** Added the **☀ Light / 🌙 Dark** button that switches all panels, the schematic board, and graphs and saves the choice.
+
+### 4.11 Fix Overlapping Names & Voltage Tags
+- **Prompt:**
+  > On the drawing board, component names, values, and corner voltage tags sometimes overlap each other and become hard to read. Make the labels more compact on two lines with a small background box, only show each corner voltage tag once instead of repeating it on wire corners, place tags in empty spots, and give the grid squares a bit more room.
+- **Outcome:** Made labels compact on 2 lines with background pills, removed duplicate corner badges, placed tags in open spots, and enlarged grid spacing.
+
+### 4.12 Bigger, Clearer Left Buttons
+- **Prompt:**
+  > Make the left component panel wider and give every button bigger text, bigger icons, and clearer borders so none of the component names get cut off with "..." in either Dark Mode or Light Mode.
+- **Outcome:** Enlarged and brightened the left buttons so all names fit cleanly with zero cut-offs.
+
+### 4.13 Add Op-Amp Component & Op-Amp Test Circuits
+- **Prompt:**
+  > Add an Ideal Op-Amp part to the left component panel so I can place it on the grid, rotate/flip its + and − inputs, and see its triangle symbol on the board. Update the circuit calculator so it solves ideal Op-Amp circuits (both DC and AC) and warns if an input is left unconnected. Also add classic Op-Amp circuits (Inverting, Non-Inverting, Voltage Follower, and Summing Amplifier) to the Self-Tests so I can click and test them right away.
+- **Outcome:** Added the 3-terminal **Op-Amp** button, triangle drawing, DC/AC Op-Amp solver support, and 4 Op-Amp test circuits (`18 / 18` tests passing).
+
+### 4.14 Maximize Center Drawing Board & Stack Right Panel Vertically
+- **Prompt:**
+  > Make the left and right side panels narrower so the center circuit drawing board gets as much room as possible, keep the left component buttons neatly in two readable columns with no cut-off words, stack all boxes and tables in the right panel vertically instead of side-by-side, and make everything fit cleanly on the screen.
+- **Outcome:** Maximized the center drawing board, stacked the right sidebar vertically, and kept all 14 left buttons in 2 clean columns fitting within the screen.
+
+### 4.15 Interactive Zoom, Hover & Full-Wave Graph Controls
+- **Prompt:**
+  > In the V–I & Wave Graph, let me move my mouse anywhere on the curve to see the exact voltage, current, and time values at that spot, zoom in with the mouse wheel, drag to move around, and pick how many AC cycles (1, 2, 4, or 8) to show so the whole wave and time numbers always fit cleanly without getting cut off.
+- **Outcome:** Added hover crosshairs with live values, mouse-wheel zoom, drag-to-pan, Reset View, AC cycle selector (`1`, `2`, `4`, `8`), and unclipped axis labels.
+
+### 4.16 Clearer Light Mode Dots & Slower Graph Pointer
+- **Prompt:**
+  > In Light Mode, make the moving electricity dots darker and easier to see against the bright background. Also make the mouse pointer less jumpy on the V–I graph so moving my mouse a little doesn't jump far away, and let me click on the graph to pin a point so I can read its numbers easily.
+- **Outcome:** Added darker high-contrast current dots for Light Mode, gentler graph pointer movement (`Shift` for extra-slow fine control), and click-to-pin/unpin points on the graph.
+
+### 4.17 Clearer Color Difference Between Resistors in Heatmap
+- **Prompt:**
+  > In Heatmap Mode, resistors with different power levels look too similar. Make the coolest resistor blue and the hottest resistor bright red with smooth colors in between so every resistor clearly stands out from the others, and show each resistor's power number next to it.
+- **Outcome:** Updated Heatmap Mode to compare resistors from coolest (`0.0`, blue) to hottest (`1.0`, red) with smooth colors, thicker glow on hotter resistors, and power numbers (`mW` / `W`) on resistor labels.
 
 ---
 
-## Project Requirements Verification
+## Project Checklist
 
-| Requirement | Status | Verified In |
+| Feature | Status | Where It Lives |
 | :--- | :---: | :--- |
-| Plain HTML, CSS & JS modular architecture (no external frameworks) | ✅ | `index.html`, `style.css`, `solver.js`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
-| Complete DC & AC Phasor MNA solver ($Ax = z$) with complex Gauss-Jordan & raw outputs | ✅ | `solver.js` (`solveCircuit`, `gaussianEliminationComplex`) |
-| Wire merging via Union-Find with Ground assigned as node `0` | ✅ | `solver.js` (`find`, `union`, `groundRoots`) |
-| Pre-solve validation (missing ground, floating nodes, shorted/parallel sources, `R <= 0`, DC/AC mix) | ✅ | `solver.js` (`makeError`, BFS + degree check) |
-| Interactive Dark-Mode Infinite HTML5 Canvas with HiDPI, Zoom (`0.4x–3.0x`) & Pan | ✅ | `renderer.js`, `editor.js` (`screenToWorld`, `worldToScreen`, `minGx..maxGx`) |
-| Components: Wire, Ground, Resistor, DC/AC Voltage & Current Sources, Switch, Ammeter, Voltmeter | ✅ | `solver.js`, `renderer.js`, `editor.js`, `index.html`, `app.js` |
-| Undo/Redo (`Ctrl+Z`/`Ctrl+Y`), Save/Load JSON, Export PNG, Rotate (`R`), Delete, Help Modal | ✅ | `editor.js`, `renderer.js`, `index.html`, `app.js` |
-| Real-time logarithmic DC flow, AC oscillation, Pulse/Badge Current Division & Voltage Heatmap/Thermal Glow | ✅ | `renderer.js` (`computeEdgeFlows`, `computePulseSchedule`, `voltageToHeatmapColor`), `app.js` |
-| Live Inspector Sliders + Instant Re-Solve without Undo flooding | ✅ | `editor.js` (`updateSelectedValue`), `app.js` (`#comp-slider`), `style.css` |
-| Learning Lab (12-circuit DC/AC Library, 1% Check My Answer, Live MNA Matrix, V–I & Waveform Graph) | ✅ | `index.html`, `style.css`, `editor.js`, `app.js` |
-| Thevenin / Norton Equivalent & Max Power Transfer Curve (with explicit $R_L$ selection) | ✅ | `solver.js` (`computeTheveninNorton`), `app.js` (`renderMaxPowerCurve`) |
-| Power Table ($P = \text{Re}(\tilde{V}\tilde{I}^*)$, 0.00% conservation check) & Hover Probe tooltip | ✅ | `app.js` (`buildPowerAnalysis`, `handleHoverProbe`), `renderer.js`, `editor.js` |
-| Clickable 14-circuit DC & AC Self-Test Suite (click any row to load & simulate) | ✅ | `tests.js` (`CircuitTests.runAll`), `editor.js`, `app.js` |
+| Clean webpage with separate files (no extra installs needed) | ✅ | `index.html`, `style.css`, `solver.js`, `renderer.js`, `editor.js`, `tests.js`, `app.js` |
+| Accurate DC & AC circuit calculator with step-by-step math | ✅ | `solver.js` |
+| Automatic error checks (missing ground, loose wires, shorted batteries, bad numbers) | ✅ | `solver.js`, `renderer.js` |
+| Unlimited drawing board with Zoom, Pan, Dark Mode & Light Mode | ✅ | `renderer.js`, `editor.js`, `style.css`, `app.js` |
+| 11 placeable parts (Wire, Ground, Resistor, DC/AC Sources, Switch, Ammeter, Voltmeter, Op-Amp) | ✅ | `index.html`, `editor.js`, `renderer.js`, `solver.js` |
+| Undo/Redo, Save/Load, PNG picture export, Rotate (`R`), Delete & Help window | ✅ | `editor.js`, `renderer.js`, `index.html`, `app.js` |
+| Moving current dots, AC wave dots, Current Division pulses & Resistor Heatmap | ✅ | `renderer.js`, `app.js` |
+| Live value sliders, Power Table & Mouse Hover multimeter readings | ✅ | `editor.js`, `app.js`, `renderer.js` |
+| Learning Lab (12 sample circuits, 1% Answer Checker, Math view, Thevenin & Interactive Graphs) | ✅ | `index.html`, `style.css`, `solver.js`, `app.js` |
+| 18 built-in clickable Self-Test circuits (DC, AC & Op-Amp) | ✅ | `tests.js`, `editor.js`, `app.js` |

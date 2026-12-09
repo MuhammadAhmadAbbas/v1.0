@@ -11,12 +11,12 @@ The application is built in plain HTML, CSS, and JavaScript with zero external l
 | File | Role | Key Exports / Responsibilities |
 | :--- | :--- | :--- |
 | `index.html` | Layout & Structure | Top toolbar, component palette, `<canvas id="circuit-canvas">`, Inspector, Results, collapsible Learning Lab, and `#help-modal`. |
-| `style.css` | Dark-Mode Engineering UI | Slate/cyan dark theme (`#0b1120` / `#0f172a`), responsive 3-column grid, toolbar badges, hover tooltip, and modal styles. |
-| `solver.js` | MNA Circuit Solver | `window.CircuitSolver` (`solveCircuit`, `gaussianEliminationComplex`, `gaussianElimination`) — validates DC/AC circuits, merges wires, assembles complex $Ax = z$, and solves for phasor/DC voltages & currents. |
-| `renderer.js` | Canvas Renderer & Animator | `window.CircuitRenderer` (`render`, `exportPNG`, `computeEdgeFlows`) — HiDPI drawing, camera zoom/pan, symbols, DC/AC current animation, and node badges. |
-| `editor.js` | Interactive Schematic Editor | `window.CircuitEditor` (`createEditor`) — `screenToWorld`/`worldToScreen`, mouse/wheel/keyboard input, orthogonal wire dragging, Undo/Redo, JSON save/load. |
-| `tests.js` | Automated Self-Tests | `window.CircuitTests` (`runAll`) — 14 hand-calculated DC & AC circuit and error validation tests. |
-| `app.js` | Application Controller | Wires UI controls, Inspector, Results & Power Table, Hover Probe, Learning Lab (including V–I & Waveform Graph), and keyboard shortcuts (`Space` Run/Stop). |
+| `style.css` | Dark & Light Engineering UI | Slate/cyan dark theme (`#0b1120` / `#0f172a`) and `:root[data-theme="light"]` engineering-paper theme, compact 3-column grid, vertical right sidebar, and modal styles. |
+| `solver.js` | MNA Circuit Solver | `window.CircuitSolver` (`solveCircuit`, `gaussianEliminationComplex`, `gaussianElimination`) — validates DC/AC/Op-Amp circuits, merges wires, assembles complex $Ax = z$, and solves for phasor/DC voltages & currents. |
+| `renderer.js` | Canvas Renderer & Animator | `window.CircuitRenderer` (`render`, `exportPNG`, `computeEdgeFlows`) — HiDPI drawing, theme-aware palettes, smart non-overlapping 2-line labels, deduplicated node badges, camera zoom/pan, symbols (including Op-Amp), and DC/AC current animation. |
+| `editor.js` | Interactive Schematic Editor | `window.CircuitEditor` (`createEditor`) — `screenToWorld`/`worldToScreen`, mouse/wheel/keyboard input, orthogonal wire dragging, 3-terminal Op-Amp placement, Undo/Redo, JSON save/load. |
+| `tests.js` | Automated Self-Tests | `window.CircuitTests` (`runAll`) — 18 hand-calculated DC, AC, Op-Amp, and error validation tests. |
+| `app.js` | Application Controller | Wires UI controls, Light/Dark theme toggle, Inspector, Results & Power Table, Hover Probe, Learning Lab (including interactive zoom/pan/hover V–I & Waveform Graph), and keyboard shortcuts. |
 
 ---
 
@@ -27,6 +27,7 @@ The application is built in plain HTML, CSS, and JavaScript with zero external l
 - **Complex Phasor MNA System ($A \cdot x = z$):**
   - **Conductance block ($G$):** Resistors ($g = 1/R$) and open switches ($g = 10^{-10}\text{ S}$) are stamped with $+g$ on diagonals and $-g$ on off-diagonals.
   - **Voltage branches ($B, C, E$):** Ideal DC/AC voltage sources (`V_s ∠ θ`) and `0 V` ideal ammeters add an extra current unknown $I_k$ and enforce $V(n_+) - V(n_-) = \tilde{V}_s$.
+  - **Ideal Op-Amps (`opamp`):** Each 3-terminal Op-Amp (`nPlus`, `nMinus`, `nOut`) adds an extra output-current unknown $I_{\text{out}}$ stamped into KCL at `nOut` (zero current enters `nPlus`/`nMinus`) and enforces the virtual-short constraint $V_+ - V_- = 0$.
   - **Current sources ($I$):** Ideal DC/AC current sources (`I_s ∠ θ`) stamp $-\tilde{I}_s$ at the leaving node (`n1`) and $+\tilde{I}_s$ at the entering node (`n2`) directly into the RHS vector $z$.
 - **Linear Solver:** `gaussianEliminationComplex(A, b)` clones `[A | b]` and solves via complex Gauss-Jordan elimination with partial pivoting, preserving raw `A`, `z`, `x`, `A_complex`, `z_complex`, `x_complex`, and `unknownLabels`.
 
@@ -46,8 +47,9 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
   - Topbar zoom controls + floating bottom-right glassmorphic **Zoom HUD** (`− | 100% | + | Reset`).
   - Panning via **Middle-Mouse drag**, **`Space` + Left-Click drag**, or the **Pan Canvas** tool.
   - `screenToWorld(sx, sy)` and `worldToScreen(wx, wy)` keep hit-testing and grid snapping accurate at any zoom level.
-- **EDA Studio Layout, Status Bar & Toasts:**
-  - Single-row top toolbar with **`File ▾`** (`Save JSON`, `Load JSON`, `Export PNG`) and **`Tools ▾`** (`Load Series Example`, `Run Self-Tests`, `Toggle Analysis & Lab`, `Clear Canvas`) dropdowns, **Focus (`F`)** mode, 2-column categorized icon palette (**Tools**, **Sources**, **Elements & Meters**), unified **Pinned Inspector + 5-Tab Analysis & Lab** (`Results`, `Library & Quiz`, `Solver Math`, `V–I Graph`, `Thevenin`), `28px` bottom **Status Bar**, **KPI Summary Tiles**, and auto-fading **Toast Notifications** (`showToast`).
+- **EDA Studio Layout, Theme Toggle, Status Bar & Toasts:**
+  - Single-row top toolbar with direct 1-click buttons (`Undo`, `Redo`, `▶ Run`, `Pulse Flow`, `Heatmap`, `V–I Graph`, `Current Division`, `Save`, `Load`, `PNG`, `Example`, `Self-Tests`, `Lab ▾`, `Clear`, `Focus`, `☀ Light / 🌙 Dark`, `?`), **Focus (`F`)** mode, 2-column categorized icon palette (**Tools**, **Sources**, **Elements & Meters**), maximized center grid, unified **Pinned Inspector + Vertical 5-Tab Analysis & Lab** (`Results`, `Library & Quiz`, `Solver Math`, `V–I Graph`, `Thevenin`), `28px` bottom **Status Bar**, vertical **KPI Summary Tiles**, and auto-fading **Toast Notifications** (`showToast`).
+  - Smart non-overlapping 2-line component labels with background pills and deduplicated node voltage badges (`bestNodeKeyByName`).
 - **Editing & History:**
   - Click-to-place on grid edges or dots; drag with **Wire** tool for L-shaped orthogonal wires.
   - `R` rotates placement by `90°` (and flips polarity on selected polarized components).
@@ -55,7 +57,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
   - **Undo / Redo (`Ctrl+Z` / `Ctrl+Y`)** with up to 100 JSON state snapshots.
   - **Save JSON**, **Load JSON**, **Export PNG**, and **? Help** modal (`#help-modal`).
 
-### D. Placeable Components (10 Total)
+### D. Placeable Components (11 Total)
 | Component | Symbol | Electrical Model |
 | :--- | :--- | :--- |
 | **Wire** | Solid line | `0 Ω` ideal short; merged by Union-Find. |
@@ -68,6 +70,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 | **Switch** | Lever contact (Closed / Open) | Closed = `0 Ω` short; Open = `1e10 Ω` air-gap. |
 | **Ideal Ammeter** | Circle `A` (`+` / `−`) | Modeled as `0 V` source in MNA; reads exact signed `x[N + k]`. |
 | **Ideal Voltmeter** | Circle `V` (`+` / `−`) | `∞ Ω` open circuit (draws `0 A`); reads `V(+) - V(-)`, or `---` if floating. |
+| **Ideal Op-Amp** | Triangle (`+` / `−` / `Out`) | Virtual short `V(+) - V(-) = 0`, zero input current, `+I_out` stamped at `nOut`. |
 
 ### E. Real-Time Animation, Power Table & Hover Probe
 - **Logarithmic DC & Oscillating AC Animation:** `computeEdgeFlows` propagates complex KCL currents `{ re, im }` across all wire trees via post-order DFS. For DC circuits, `requestAnimationFrame` animates glowing dots unidirectionally (`+` to `−`) with speed/size scaled logarithmically (`Math.log10(|I| * 1e6)`). For AC circuits, dots oscillate sinusoidally back and forth with phase `atan2(im, re)`.
@@ -75,16 +78,16 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 - **Live Switch Toggling:** Clicking any **Switch** while the simulation is running toggles it open/closed and immediately re-solves without stopping the animation.
 - **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and average real power ($P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `µW`/`mW`/`W`), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
 - **Hover Probe (`handleHoverProbe`):** Hovering over any solved node, wire, or component displays a floating multimeter tooltip (`#probe-tooltip`) with exact node voltage and branch current.
-- **Voltage Heatmap & Resistor Thermal Glow (`#btn-heatmap`):** Maps node/wire voltages from `0 V` (cool blue `#38bdf8`) through cyan and amber to `Vmax` (hot red `#ef4444`) with a `0V → Vmax` canvas legend, and adds a thermal glow around resistors scaled by $P / P_{\max}$ ($P = I^2 R$).
+- **Voltage Heatmap & Resistor Thermal Glow (`#btn-heatmap`):** Maps node/wire voltages from `0 V` (cool blue `#38bdf8`) through cyan and amber to `Vmax` (hot red `#ef4444`), normalizes resistor power relative to `pMin..pMax` across a 4-stop thermal gradient (`powerToHeatmapColor` with scaled `2.4px–4.0px` stroke/glow and `P = I²R` label readout), and displays a `0V → Vmax` / `Cool → Hot (Resistor P = I²R)` legend.
 - **Live Inspector Sliders (`#comp-slider`):** Synchronized range sliders (`1–10k Ω` / `0–50 V/A`) in the Inspector re-solve and animate the schematic, Heatmap, Power Table, and V–I Graph live on `input` while committing a single Undo snapshot on `change`.
 
 ### F. Learning Lab & Clickable Self-Test Suite
 - **Course Circuit Library:** 12 prebuilt DC & AC circuits (Series, Voltage Divider, Parallel, Mixed Series-Parallel, Balanced & Unbalanced Wheatstone Bridges, Multi-Source Superposition, Switched Series, AC Voltage Divider, AC Current Parallel, Out-of-Phase AC Sources, and the 24 V 8-Resistor Current Division Puzzle).
 - **Check My Answer Mode:** Verifies user-calculated node voltages or resistor currents within `1%` tolerance (`✅ Correct` / `❌ Try Again`).
 - **Solver Math Tab:** Displays the live MNA matrix equation `A · x = z` and step-by-step solved values.
-- **V–I & Waveform Graph Tab + Full-Screen Overlay (`renderGraphTo`, `#btn-vi-graph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC 2-cycle time-domain $v(t)$ & $i(t)$ waveforms and $V$–$I$ Lissajous curves in either the Learning Lab tab or the full-screen `#graph-fullscreen-modal` overlay.
+- **V–I & Waveform Graph Tab + Full-Screen Overlay (`renderGraphTo`, `#btn-vi-graph`):** Plots linear DC $V$–$I$ curves with a glowing $(V_{\text{op}}, I_{\text{op}})$ operating point, or AC time-domain $v(t)$ & $i(t)$ waveforms (`1`, `2`, `4`, or `8` cycles via `#graph-cycles`) and $V$–$I$ Lissajous curves in either the Learning Lab tab or the full-screen `#graph-fullscreen-modal` overlay, with gentle mouse-wheel zoom (`1.06x`), damped drag pan, **Reset View**, click-to-pin crosshair, and damped hover inspection (`Shift` for fine precision).
 - **Thevenin / Norton & Max Power Transfer (`computeTheveninNorton`, `renderMaxPowerCurve`):** Requires explicit Load Resistor ($R_L$) selection via `#thevenin-rl-select` or **Use as $R_L$ → Thevenin** in the Resistor Inspector, solves $V_{\text{th}}$ (`1e12 Ω` probe) and $I_{\text{N}}$ (`0 V` ammeter), computes $R_{\text{th}}$ and $P_{\max}$, and plots $P_L(R)$ from $0$ to $3 R_{\text{th}}$.
-- **Clickable Self-Test Suite (`tests.js`):** 14 hand-calculated DC & AC circuits and error cases runnable via **Run Self-Tests** or `window.CircuitTests.runAll()`. Clicking any test row in the table loads that circuit onto the grid and simulates it live.
+- **Clickable Self-Test Suite (`tests.js`):** 18 hand-calculated DC, AC, Op-Amp (Inverting, Non-Inverting, Voltage Follower, Summing Amplifier), and error cases runnable via **Self-Tests** or `window.CircuitTests.runAll()`. Clicking any test row in the table loads that circuit onto the grid and simulates it live.
 
 ---
 

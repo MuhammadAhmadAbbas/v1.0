@@ -68,6 +68,13 @@
   const graphFsBranchSelect = document.getElementById("graph-fs-branch-select");
   const graphFsAcMode = document.getElementById("graph-fs-ac-mode");
   const graphFsReadout = document.getElementById("graph-fs-readout");
+  const graphCyclesRow = document.getElementById("graph-cycles-row");
+  const graphCycles = document.getElementById("graph-cycles");
+  const graphFsCycles = document.getElementById("graph-fs-cycles");
+  const btnGraphReset = document.getElementById("btn-graph-reset");
+  const btnFsGraphReset = document.getElementById("btn-fs-graph-reset");
+  const graphView = { zoom: 1, panX: 0, panY: 0 };
+  const graphHover = { canvas: null, x: null, y: null, pinned: false };
   const theveninRlSelect = document.getElementById("thevenin-rl-select");
   const theveninResult = document.getElementById("thevenin-result");
   const theveninCanvas = document.getElementById("thevenin-canvas");
@@ -900,14 +907,34 @@
     }
 
     graphAcModeRow.hidden = !result.isAC;
+    if (graphCyclesRow) graphCyclesRow.hidden = !result.isAC || graphAcMode.value !== "time";
     graphFsBranchSelect.innerHTML = graphBranchSelect.innerHTML;
     graphFsBranchSelect.value = graphBranchSelect.value;
     graphFsAcMode.hidden = !result.isAC;
     graphFsAcMode.value = graphAcMode.value;
+    if (graphFsCycles) {
+      graphFsCycles.hidden = !result.isAC || graphAcMode.value !== "time";
+      if (graphCycles) graphFsCycles.value = graphCycles.value;
+    }
+  }
+
+  function resetGraphView() {
+    graphView.zoom = 1;
+    graphView.panX = 0;
+    graphView.panY = 0;
+    graphHover.pinned = false;
+    renderGraph();
+  }
+
+  function getGraphPad(W) {
+    const compact = W < 360;
+    return { l: compact ? 48 : 64, r: compact ? 14 : 24, t: compact ? 38 : 30, b: 32 };
   }
 
   function renderGraph() {
-    renderGraphTo(graphCanvas, graphReadout, 280, 210);
+    const cw = Math.max(200, Math.floor(graphCanvas.clientWidth || graphCanvas.parentElement?.clientWidth || 220));
+    const ch = Math.max(190, Math.round(cw * 0.88));
+    renderGraphTo(graphCanvas, graphReadout, cw, ch);
     if (!graphFsModal.hidden) {
       const box = graphFsCanvas.parentElement.getBoundingClientRect();
       const fw = Math.max(320, Math.floor(box.width));
@@ -933,6 +960,7 @@
     const currentColor = isLight ? "#d97706" : "#f59e0b";
     const lissajousColor = isLight ? "#9333ea" : "#c084fc";
     const opPointColor = isLight ? "#d97706" : "#fde047";
+    const crosshairColor = isLight ? "rgba(15, 23, 42, 0.45)" : "rgba(226, 232, 240, 0.45)";
 
     // Background
     ctx.fillStyle = bg;
@@ -953,13 +981,30 @@
     );
     if (!comp) return;
 
-    const pad = { l: W > 420 ? 58 : 40, r: 20, t: 28, b: 30 };
-    const pw = W - pad.l - pad.r;
-    const ph = H - pad.t - pad.b;
-    const cx = pad.l + pw / 2;
-    const cy = pad.t + ph / 2;
+    const pad = getGraphPad(W);
+    const pw = Math.max(40, W - pad.l - pad.r);
+    const ph = Math.max(40, H - pad.t - pad.b);
 
-    // Gridlines & axes
+    // Normalized [0..1] plot-space <-> screen pixel mapping with pan & zoom
+    const toPxU = (u) => pad.l + ((u - 0.5) * graphView.zoom + 0.5 + graphView.panX) * pw;
+    const toPyV = (v) => pad.t + ((v - 0.5) * graphView.zoom + 0.5 + graphView.panY) * ph;
+    const fromPxX = (mx) => ((mx - pad.l) / pw - 0.5 - graphView.panX) / graphView.zoom + 0.5;
+    const fromPxY = (my) => ((my - pad.t) / ph - 0.5 - graphView.panY) / graphView.zoom + 0.5;
+
+    const uMin = fromPxX(pad.l);
+    const uMax = fromPxX(pad.l + pw);
+    const vMin = fromPxY(pad.t);
+    const vMaxPlot = fromPxY(pad.t + ph);
+
+    const isHovering =
+      graphHover.canvas === targetCanvas &&
+      graphHover.x !== null &&
+      graphHover.x >= pad.l &&
+      graphHover.x <= pad.l + pw &&
+      graphHover.y >= pad.t &&
+      graphHover.y <= pad.t + ph;
+
+    // Gridlines & border inside plot area
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -991,6 +1036,31 @@
     const iRe = bc ? bc.re ?? bc.current : 0;
     const iIm = bc ? bc.im || 0 : 0;
 
+    const drawCrosshair = (hx, hy) => {
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.strokeStyle = crosshairColor;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(hx, pad.t);
+      ctx.lineTo(hx, pad.t + ph);
+      ctx.moveTo(pad.l, hy);
+      ctx.lineTo(pad.l + pw, hy);
+      ctx.stroke();
+      ctx.restore();
+    };
+
+    const drawDot = (dx, dy, color, r = 4.5) => {
+      ctx.save();
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(dx, dy, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
     if (!sol.isAC) {
       // DC V-I Characteristic Curve
       const vOp = dvRe;
@@ -1002,36 +1072,37 @@
         1e-4
       );
 
-      const toX = (v) => cx + (v / vMax) * (pw / 2);
-      const toY = (i) => cy - (i / iMax) * (ph / 2);
+      const uOfV = (v) => 0.5 + v / (2 * vMax);
+      const vOfI = (i) => 0.5 - i / (2 * iMax);
+      const vAtU = (u) => (u - 0.5) * 2 * vMax;
+      const iAtV = (v) => (0.5 - v) * 2 * iMax;
+      const toX = (v) => toPxU(uOfV(v));
+      const toY = (i) => toPyV(vOfI(i));
 
-      // Center axes
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, pw, ph);
+      ctx.clip();
+
+      // Center axes (V=0, I=0)
       ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(pad.l, cy);
-      ctx.lineTo(pad.l + pw, cy);
-      ctx.moveTo(cx, pad.t);
-      ctx.lineTo(cx, pad.t + ph);
+      ctx.moveTo(pad.l, toY(0));
+      ctx.lineTo(pad.l + pw, toY(0));
+      ctx.moveTo(toX(0), pad.t);
+      ctx.lineTo(toX(0), pad.t + ph);
       ctx.stroke();
 
-      // Axis ticks
-      ctx.fillStyle = tickColor;
-      ctx.font = "10px Inter, system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(`-${vMax.toFixed(1)}V`, pad.l + 10, pad.t + ph + 14);
-      ctx.fillText(`+${vMax.toFixed(1)}V`, pad.l + pw - 10, pad.t + ph + 14);
-      ctx.textAlign = "right";
-      ctx.fillText(formatCurrentSmart(iMax), pad.l - 4, pad.t + 6);
-      ctx.fillText(`-${formatCurrentSmart(iMax)}`, pad.l - 4, pad.t + ph);
-
-      // Characteristic line
+      // Characteristic line across visible range
+      const vStart = vAtU(uMin);
+      const vEnd = vAtU(uMax);
       ctx.strokeStyle = curveColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       if (comp.type === "resistor") {
-        ctx.moveTo(toX(-vMax), toY(-vMax / comp.value));
-        ctx.lineTo(toX(vMax), toY(vMax / comp.value));
+        ctx.moveTo(toX(vStart), toY(vStart / comp.value));
+        ctx.lineTo(toX(vEnd), toY(vEnd / comp.value));
       } else if (isSource) {
         const vx = toX(vOp);
         ctx.moveTo(vx, pad.t);
@@ -1043,17 +1114,42 @@
       }
       ctx.stroke();
 
-      // Glowing operating point marker (V_op, I_op)
-      const ox = toX(vOp);
-      const oy = toY(iOp);
-      ctx.save();
-      ctx.shadowColor = opPointColor;
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = opPointColor;
-      ctx.beginPath();
-      ctx.arc(ox, oy, 5, 0, Math.PI * 2);
-      ctx.fill();
+      // Operating point marker (V_op, I_op)
+      drawDot(toX(vOp), toY(iOp), opPointColor, 5);
+
+      let hoverText = "";
+      if (isHovering) {
+        const uH = fromPxX(graphHover.x);
+        const vH = fromPxY(graphHover.y);
+        let hv = vAtU(uH);
+        let hi = iAtV(vH);
+        if (comp.type === "resistor") {
+          hi = hv / comp.value;
+        } else if (isSource) {
+          hv = vOp;
+        } else {
+          hi = iOp;
+        }
+        const hx = toX(hv);
+        const hy = toY(hi);
+        drawCrosshair(hx, hy);
+        drawDot(hx, hy, curveColor, 4.5);
+        const pinTag = graphHover.pinned ? " [Pinned]" : "";
+        hoverText = ` · Cursor${pinTag}: <strong>${hv.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(hi)}</strong>`;
+      }
       ctx.restore();
+
+      // Unclipped Axis Ticks
+      ctx.fillStyle = tickColor;
+      ctx.font = "10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${vAtU(uMin).toFixed(1)}V`, pad.l, pad.t + ph + 14);
+      ctx.textAlign = "center";
+      ctx.fillText(`${vAtU((uMin + uMax) / 2).toFixed(1)}V`, pad.l + pw / 2, pad.t + ph + 14);
+      ctx.textAlign = "right";
+      ctx.fillText(`${vAtU(uMax).toFixed(1)}V`, pad.l + pw, pad.t + ph + 14);
+      ctx.fillText(formatCurrentSmart(iAtV(vMin)), pad.l - 4, pad.t + 8);
+      ctx.fillText(formatCurrentSmart(iAtV(vMaxPlot)), pad.l - 4, pad.t + ph);
 
       // Legend
       ctx.fillStyle = labelColor;
@@ -1061,7 +1157,7 @@
       ctx.textAlign = "left";
       ctx.fillText(`DC V–I: ${comp.label}  ● Op. Point`, pad.l, 14);
 
-      targetReadout.innerHTML = `<strong>${comp.label}</strong> Operating Point: <strong>${vOp.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(iOp)}</strong>`;
+      targetReadout.innerHTML = `<strong>${comp.label}</strong> Op: <strong>${vOp.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(iOp)}</strong>${hoverText}`;
       return;
     }
 
@@ -1077,30 +1173,42 @@
     const deltaDeg = (((thetaV - thetaI) * 180) / Math.PI + 540) % 360 - 180;
 
     if (graphAcMode.value === "time") {
-      // Time-Domain over 2 cycles (0 .. 2/f)
+      const cycles = Math.max(1, Number(graphCycles?.value) || 2);
+      const totalMs = cycles * periodMs;
+      const tAtU = (u) => u * totalMs;
+      const vScale = vPeak > 1e-12 ? vPeak : 1;
+      const iScale = iPeak > 1e-12 ? iPeak : 1;
+      const yMargin = 0.08;
+      const valAtV = (v) => (0.5 - v) / (0.5 - yMargin);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, pw, ph);
+      ctx.clip();
+
+      // Zero axis
       ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(pad.l, cy);
-      ctx.lineTo(pad.l + pw, cy);
-      ctx.moveTo(pad.l, pad.t);
-      ctx.lineTo(pad.l, pad.t + ph);
+      ctx.moveTo(pad.l, toPyV(0.5));
+      ctx.lineTo(pad.l + pw, toPyV(0.5));
+      ctx.moveTo(toPxU(0), pad.t);
+      ctx.lineTo(toPxU(0), pad.t + ph);
       ctx.stroke();
 
-      const steps = 160;
-      const vScale = vPeak > 1e-12 ? vPeak : 1;
-      const iScale = iPeak > 1e-12 ? iPeak : 1;
+      const steps = 240;
+      const vFracToPlotV = (normVal) => 0.5 - normVal * (0.5 - yMargin);
 
       // v(t) in sky blue
       ctx.strokeStyle = curveColor;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
-        const frac = s / steps;
-        const ang = 4 * Math.PI * frac + thetaV;
+        const u = uMin + (uMax - uMin) * (s / steps);
+        const ang = 2 * Math.PI * cycles * u + thetaV;
         const yVal = (vPeak * Math.sin(ang)) / vScale;
-        const px = pad.l + frac * pw;
-        const py = cy - yVal * (ph / 2 - 4);
+        const px = toPxU(u);
+        const py = toPyV(vFracToPlotV(yVal));
         if (s === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -1111,65 +1219,269 @@
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
-        const frac = s / steps;
-        const ang = 4 * Math.PI * frac + thetaI;
+        const u = uMin + (uMax - uMin) * (s / steps);
+        const ang = 2 * Math.PI * cycles * u + thetaI;
         const yVal = (iPeak * Math.sin(ang)) / iScale;
-        const px = pad.l + frac * pw;
-        const py = cy - yVal * (ph / 2 - 4);
+        const px = toPxU(u);
+        const py = toPyV(vFracToPlotV(yVal));
         if (s === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
 
-      // Axis ticks & legend
+      let hoverText = "";
+      if (isHovering) {
+        const uH = fromPxX(graphHover.x);
+        const tMs = tAtU(uH);
+        const baseAng = 2 * Math.PI * cycles * uH;
+        const vInst = vPeak * Math.sin(baseAng + thetaV);
+        const iInst = iPeak * Math.sin(baseAng + thetaI);
+        const pyV = toPyV(vFracToPlotV(vInst / vScale));
+        const pyI = toPyV(vFracToPlotV(iInst / iScale));
+        drawCrosshair(graphHover.x, graphHover.y);
+        drawDot(graphHover.x, pyV, curveColor, 4.5);
+        drawDot(graphHover.x, pyI, currentColor, 4.5);
+        const pinTag = graphHover.pinned ? " [Pinned]" : "";
+        hoverText = ` ·${pinTag} t=<strong>${tMs.toFixed(2)} ms</strong>, v=<strong>${vInst.toFixed(3)} V</strong>, i=<strong>${formatCurrentSmart(iInst)}</strong>`;
+      }
+      ctx.restore();
+
+      // Unclipped Time & Amplitude Ticks
       ctx.fillStyle = tickColor;
       ctx.font = "10px Inter, system-ui, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("0 ms", pad.l, pad.t + ph + 14);
-      ctx.fillText(`${periodMs.toFixed(1)} ms`, pad.l + pw / 2, pad.t + ph + 14);
-      ctx.fillText(`${(2 * periodMs).toFixed(1)} ms`, pad.l + pw - 14, pad.t + ph + 14);
-
       ctx.textAlign = "left";
-      ctx.fillStyle = curveColor;
-      ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 14);
-      ctx.fillStyle = currentColor;
-      ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l + 115, 14);
+      ctx.fillText(`${tAtU(uMin).toFixed(1)} ms`, pad.l, pad.t + ph + 14);
+      ctx.textAlign = "center";
+      ctx.fillText(`${tAtU((uMin + uMax) / 2).toFixed(1)} ms`, pad.l + pw / 2, pad.t + ph + 14);
+      ctx.textAlign = "right";
+      ctx.fillText(`${tAtU(uMax).toFixed(1)} ms`, pad.l + pw, pad.t + ph + 14);
+      ctx.fillText(`+${(vPeak * valAtV(vMin)).toFixed(1)}V`, pad.l - 4, pad.t + 8);
+      ctx.fillText(`${(vPeak * valAtV(vMaxPlot)).toFixed(1)}V`, pad.l - 4, pad.t + ph);
+
+      // Unclipped Legend (2 lines on narrow canvas, 1 line on wide canvas)
+      ctx.font = "600 10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      if (W < 360) {
+        ctx.fillStyle = curveColor;
+        ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 12);
+        ctx.fillStyle = currentColor;
+        ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l, 25);
+      } else {
+        ctx.fillStyle = curveColor;
+        ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 14);
+        ctx.fillStyle = currentColor;
+        ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l + 135, 14);
+      }
+
+      targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong>${hoverText}`;
+      return;
     } else {
       // V-I Lissajous Curve
+      const vScale = vPeak > 1e-12 ? vPeak : 1;
+      const iScale = iPeak > 1e-12 ? iPeak : 1;
+      const vAtU = (u) => (u - 0.5) * 2 * vScale / 0.85;
+      const iAtV = (v) => (0.5 - v) * 2 * iScale / 0.85;
+      const uOfVNorm = (vn) => 0.5 + vn * 0.425;
+      const vOfINorm = (inorm) => 0.5 - inorm * 0.425;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(pad.l, pad.t, pw, ph);
+      ctx.clip();
+
       ctx.strokeStyle = axisColor;
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(pad.l, cy);
-      ctx.lineTo(pad.l + pw, cy);
-      ctx.moveTo(cx, pad.t);
-      ctx.lineTo(cx, pad.t + ph);
+      ctx.moveTo(pad.l, toPyV(0.5));
+      ctx.lineTo(pad.l + pw, toPyV(0.5));
+      ctx.moveTo(toPxU(0.5), pad.t);
+      ctx.lineTo(toPxU(0.5), pad.t + ph);
       ctx.stroke();
 
-      const vScale = vPeak > 1e-12 ? vPeak : 1;
-      const iScale = iPeak > 1e-12 ? iPeak : 1;
-      const steps = 160;
-
+      const steps = 240;
       ctx.strokeStyle = lissajousColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
       for (let s = 0; s <= steps; s++) {
         const ang = (2 * Math.PI * s) / steps;
-        const vx = (vPeak * Math.sin(ang + thetaV)) / vScale;
-        const iy = (iPeak * Math.sin(ang + thetaI)) / iScale;
-        const px = cx + vx * (pw / 2 - 6);
-        const py = cy - iy * (ph / 2 - 6);
+        const vn = (vPeak * Math.sin(ang + thetaV)) / vScale;
+        const inorm = (iPeak * Math.sin(ang + thetaI)) / iScale;
+        const px = toPxU(uOfVNorm(vn));
+        const py = toPyV(vOfINorm(inorm));
         if (s === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
       ctx.stroke();
 
+      let hoverText = "";
+      if (isHovering) {
+        let bestDist = Infinity;
+        let bestPt = { px: 0, py: 0, vInst: 0, iInst: 0, deg: 0 };
+        for (let s = 0; s < 360; s++) {
+          const ang = (2 * Math.PI * s) / 360;
+          const vInst = vPeak * Math.sin(ang + thetaV);
+          const iInst = iPeak * Math.sin(ang + thetaI);
+          const px = toPxU(uOfVNorm(vInst / vScale));
+          const py = toPyV(vOfINorm(iInst / iScale));
+          const d = Math.hypot(px - graphHover.x, py - graphHover.y);
+          if (d < bestDist) {
+            bestDist = d;
+            bestPt = { px, py, vInst, iInst, deg: s };
+          }
+        }
+        drawCrosshair(bestPt.px, bestPt.py);
+        drawDot(bestPt.px, bestPt.py, lissajousColor, 5);
+        const pinTag = graphHover.pinned ? " [Pinned]" : "";
+        hoverText = ` ·${pinTag} θ=${bestPt.deg}°, v=<strong>${bestPt.vInst.toFixed(3)} V</strong>, i=<strong>${formatCurrentSmart(bestPt.iInst)}</strong>`;
+      }
+      ctx.restore();
+
+      // Unclipped Ticks
+      ctx.fillStyle = tickColor;
+      ctx.font = "10px Inter, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${vAtU(uMin).toFixed(1)}V`, pad.l, pad.t + ph + 14);
+      ctx.textAlign = "right";
+      ctx.fillText(`${vAtU(uMax).toFixed(1)}V`, pad.l + pw, pad.t + ph + 14);
+      ctx.fillText(formatCurrentSmart(iAtV(vMin)), pad.l - 4, pad.t + 8);
+      ctx.fillText(formatCurrentSmart(iAtV(vMaxPlot)), pad.l - 4, pad.t + ph);
+
       ctx.fillStyle = labelColor;
       ctx.font = "600 10px Inter, system-ui, sans-serif";
       ctx.textAlign = "left";
       ctx.fillText(`AC V–I Lissajous: ${comp.label} (Δθ = ${deltaDeg.toFixed(1)}°)`, pad.l, 14);
-    }
 
-    targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong> · Δθ=${deltaDeg.toFixed(1)}°`;
+      targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · Δθ=${deltaDeg.toFixed(1)}°${hoverText}`;
+      return;
+    }
+  }
+
+  function attachGraphInteraction(canvasEl) {
+    let pointerDownPos = null;
+    let dragStarted = false;
+    let lastX = 0;
+    let lastY = 0;
+
+    canvasEl.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      pointerDownPos = { x: e.clientX, y: e.clientY };
+      dragStarted = false;
+      lastX = e.clientX;
+      lastY = e.clientY;
+    });
+
+    window.addEventListener("mousemove", (e) => {
+      if (!pointerDownPos) return;
+      if (!dragStarted) {
+        if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < 4) {
+          return;
+        }
+        dragStarted = true;
+        canvasEl.style.cursor = "grabbing";
+      }
+      const rect = canvasEl.getBoundingClientRect();
+      const pad = getGraphPad(rect.width || 240);
+      const pw = Math.max(40, rect.width - pad.l - pad.r);
+      const ph = Math.max(40, rect.height - pad.t - pad.b);
+      graphView.panX += ((e.clientX - lastX) * 0.65) / pw;
+      graphView.panY += ((e.clientY - lastY) * 0.65) / ph;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      renderGraph();
+    });
+
+    window.addEventListener("mouseup", (e) => {
+      if (!pointerDownPos) return;
+      const wasClick = !dragStarted;
+      pointerDownPos = null;
+      dragStarted = false;
+      canvasEl.style.cursor = "crosshair";
+
+      if (wasClick) {
+        const rect = canvasEl.getBoundingClientRect();
+        const lx = e.clientX - rect.left;
+        const ly = e.clientY - rect.top;
+        if (lx >= 0 && lx <= rect.width && ly >= 0 && ly <= rect.height) {
+          if (graphHover.pinned && graphHover.canvas === canvasEl) {
+            graphHover.pinned = false;
+          } else {
+            graphHover.canvas = canvasEl;
+            graphHover.x = lx;
+            graphHover.y = ly;
+            graphHover.pinned = true;
+          }
+          renderGraph();
+        }
+      }
+    });
+
+    canvasEl.addEventListener("mousemove", (e) => {
+      if (pointerDownPos || graphHover.pinned) return;
+      const rect = canvasEl.getBoundingClientRect();
+      const targetX = e.clientX - rect.left;
+      const targetY = e.clientY - rect.top;
+      if (graphHover.canvas === canvasEl && graphHover.x !== null) {
+        const gain = e.shiftKey ? 0.25 : 0.45;
+        graphHover.x += (targetX - graphHover.x) * gain;
+        graphHover.y += (targetY - graphHover.y) * gain;
+      } else {
+        graphHover.canvas = canvasEl;
+        graphHover.x = targetX;
+        graphHover.y = targetY;
+      }
+      renderGraph();
+    });
+
+    canvasEl.addEventListener("mouseleave", () => {
+      if (!graphHover.pinned && graphHover.canvas === canvasEl) {
+        graphHover.canvas = null;
+        graphHover.x = null;
+        graphHover.y = null;
+        renderGraph();
+      }
+    });
+
+    canvasEl.addEventListener(
+      "wheel",
+      (e) => {
+        e.preventDefault();
+        const rect = canvasEl.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const my = e.clientY - rect.top;
+        const pad = getGraphPad(rect.width || 240);
+        const pw = Math.max(40, rect.width - pad.l - pad.r);
+        const ph = Math.max(40, rect.height - pad.t - pad.b);
+
+        const u0 = ((mx - pad.l) / pw - 0.5 - graphView.panX) / graphView.zoom + 0.5;
+        const v0 = ((my - pad.t) / ph - 0.5 - graphView.panY) / graphView.zoom + 0.5;
+        const factor = e.deltaY < 0 ? 1.06 : 1 / 1.06;
+        const newZoom = Math.max(0.5, Math.min(12, graphView.zoom * factor));
+        graphView.panX = (mx - pad.l) / pw - 0.5 - (u0 - 0.5) * newZoom;
+        graphView.panY = (my - pad.t) / ph - 0.5 - (v0 - 0.5) * newZoom;
+        graphView.zoom = newZoom;
+        renderGraph();
+      },
+      { passive: false }
+    );
+  }
+
+  attachGraphInteraction(graphCanvas);
+  attachGraphInteraction(graphFsCanvas);
+
+  if (btnGraphReset) btnGraphReset.addEventListener("click", resetGraphView);
+  if (btnFsGraphReset) btnFsGraphReset.addEventListener("click", resetGraphView);
+
+  if (graphCycles) {
+    graphCycles.addEventListener("change", () => {
+      if (graphFsCycles) graphFsCycles.value = graphCycles.value;
+      renderGraph();
+    });
+  }
+  if (graphFsCycles) {
+    graphFsCycles.addEventListener("change", () => {
+      if (graphCycles) graphCycles.value = graphFsCycles.value;
+      renderGraph();
+    });
   }
 
   graphBranchSelect.addEventListener("change", () => {
@@ -1178,6 +1490,9 @@
   });
   graphAcMode.addEventListener("change", () => {
     graphFsAcMode.value = graphAcMode.value;
+    const isTime = Boolean(editor.state.lastSolution?.isAC) && graphAcMode.value === "time";
+    if (graphCyclesRow) graphCyclesRow.hidden = !isTime;
+    if (graphFsCycles) graphFsCycles.hidden = !isTime;
     renderGraph();
   });
   graphFsBranchSelect.addEventListener("change", () => {
@@ -1186,6 +1501,9 @@
   });
   graphFsAcMode.addEventListener("change", () => {
     graphAcMode.value = graphFsAcMode.value;
+    const isTime = Boolean(editor.state.lastSolution?.isAC) && graphAcMode.value === "time";
+    if (graphCyclesRow) graphCyclesRow.hidden = !isTime;
+    if (graphFsCycles) graphFsCycles.hidden = !isTime;
     renderGraph();
   });
 
@@ -1475,6 +1793,7 @@
     tabBtn.addEventListener("click", () => {
       activateLearningTab(tabBtn.dataset.tab);
       if (tabBtn.dataset.tab === "thevenin") syncTheveninSelect();
+      if (tabBtn.dataset.tab === "graph") renderGraph();
     });
   }
 

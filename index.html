@@ -246,7 +246,20 @@
                 <option value="vi">V–I / Lissajous Curve</option>
               </select>
             </div>
-            <canvas id="graph-canvas" width="280" height="210" aria-label="V-I and Waveform Graph"></canvas>
+            <div id="graph-cycles-row" class="field" hidden>
+              <label for="graph-cycles">AC Cycles</label>
+              <select id="graph-cycles">
+                <option value="1">1 Cycle</option>
+                <option value="2" selected>2 Cycles</option>
+                <option value="4">4 Cycles</option>
+                <option value="8">8 Cycles</option>
+              </select>
+            </div>
+            <div class="graph-nav-row">
+              <span class="graph-hint">Hover: inspect · Wheel: zoom · Drag: pan</span>
+              <button id="btn-graph-reset" class="btn btn-sm" type="button">Reset</button>
+            </div>
+            <canvas id="graph-canvas" width="240" height="200" aria-label="V-I and Waveform Graph"></canvas>
             <div id="graph-readout" class="muted" style="margin-top:8px;">
               Run a circuit to plot V–I characteristics or AC waveforms.
             </div>
@@ -298,6 +311,13 @@
             <option value="time">Time-Domain v(t) &amp; i(t)</option>
             <option value="vi">V–I / Lissajous Curve</option>
           </select>
+          <select id="graph-fs-cycles" aria-label="AC Cycles" hidden>
+            <option value="1">1 Cycle</option>
+            <option value="2" selected>2 Cycles</option>
+            <option value="4">4 Cycles</option>
+            <option value="8">8 Cycles</option>
+          </select>
+          <button id="btn-fs-graph-reset" class="btn" type="button" title="Reset Graph View">Reset View</button>
           <button id="btn-close-vi-graph" class="btn-icon" type="button" title="Close (Esc)">×</button>
         </div>
       </div>

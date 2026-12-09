@@ -69,6 +69,7 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
 }
 
 /* Top EDA Studio Toolbar */
@@ -213,10 +214,11 @@ body {
 .workspace {
   flex: 1;
   display: grid;
-  grid-template-columns: 316px 1fr 325px;
-  gap: 14px;
-  padding: 14px;
+  grid-template-columns: 248px 1fr 272px;
+  gap: 8px;
+  padding: 8px;
   align-items: start;
+  min-height: 0;
 }
 
 .workspace.focus-mode {
@@ -238,14 +240,15 @@ body {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
-  padding: 13px;
+  padding: 10px;
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 
 .palette h2,
 .card h2 {
-  margin: 0 0 11px;
-  font-size: 0.82rem;
+  margin: 0 0 9px;
+  font-size: 0.78rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--text);
@@ -256,38 +259,38 @@ body {
 .tool-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 9px;
 }
 
 .tool-section-title {
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--text);
   opacity: 0.82;
-  margin-bottom: 6px;
+  margin-bottom: 5px;
 }
 
 .tool-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  gap: 6px;
 }
 
 .tool-btn {
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 8px;
+  gap: 6px;
   text-align: left;
-  padding: 12px 12px;
-  border-radius: 9px;
+  padding: 9px 8px;
+  border-radius: 7px;
   border: 1px solid var(--border-bright);
   border-left: 4px solid var(--border-bright);
   background: var(--surface-alt);
   color: var(--text);
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   font-weight: 600;
   cursor: pointer;
   min-width: 0;
@@ -300,8 +303,8 @@ body {
 }
 
 .tool-ico {
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
 }
 
@@ -372,19 +375,23 @@ body {
   position: relative;
   min-width: 0;
   overflow: hidden;
-  padding: 10px;
+  padding: 8px;
+  align-self: stretch;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   background: var(--canvas-bg);
 }
 
 #circuit-canvas {
   width: 100%;
-  max-width: 760px;
+  max-width: 100%;
   height: auto;
+  max-height: calc(100vh - 160px);
+  object-fit: contain;
   display: block;
   border-radius: 6px;
   cursor: crosshair;
@@ -521,14 +528,26 @@ body {
   margin-bottom: 2px;
 }
 
-/* Right Sidebar (Scrollable) */
+/* Right Sidebar (Vertical-First & Scrollable) */
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-height: calc(100vh - 86px);
+  gap: 10px;
+  max-height: calc(100vh - 156px);
   overflow-y: auto;
+  overflow-x: hidden;
   padding-right: 2px;
+  min-width: 0;
+}
+
+.sidebar .inline-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.sidebar .inline-row .btn {
+  width: 100%;
 }
 
 .muted {
@@ -557,8 +576,9 @@ body {
   border-radius: 6px;
   background: var(--surface-inset);
   color: var(--text);
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   width: 100%;
+  min-width: 0;
 }
 
 .field input:focus,
@@ -617,16 +637,22 @@ body {
 }
 
 .tab-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .tab-bar .tab-btn {
-  flex: 1 1 auto;
+  width: 100%;
   text-align: center;
   white-space: nowrap;
+  padding: 6px 6px;
+  font-size: 0.78rem;
+}
+
+.tab-bar .tab-btn:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 #thevenin-canvas {
@@ -645,7 +671,7 @@ body {
 
 .thevenin-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 6px;
   margin-bottom: 8px;
 }
@@ -697,6 +723,26 @@ body {
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--canvas-bg);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.graph-nav-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.graph-hint {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.btn-sm {
+  padding: 3px 8px;
+  font-size: 0.74rem;
 }
 
 #graph-readout,
@@ -761,31 +807,38 @@ body {
 
 .inspector-actions {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.inspector-actions .btn {
+  width: 100%;
 }
 
 .result-group {
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  min-width: 0;
 }
 
 .result-group h3 {
   margin: 0 0 6px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   color: var(--text);
 }
 
 .result-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.8rem;
+  font-size: 0.76rem;
   font-variant-numeric: tabular-nums;
 }
 
 .result-table th,
 .result-table td {
   text-align: left;
-  padding: 5px 6px;
+  padding: 4px 4px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -920,6 +973,8 @@ kbd {
   width: 100%;
   height: 100%;
   display: block;
+  cursor: crosshair;
+  touch-action: none;
 }
 
 /* Help Modal */
@@ -956,22 +1011,24 @@ kbd {
   color: var(--muted);
 }
 
-/* KPI Summary Tiles */
+/* KPI Summary Tiles (Vertical Stack) */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 7px;
-  margin-bottom: 12px;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-bottom: 10px;
 }
 
 .kpi-tile {
   background: var(--surface-inset);
   border: 1px solid var(--border);
   border-radius: 7px;
-  padding: 7px 8px;
+  padding: 6px 9px;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1032,13 +1089,18 @@ kbd {
 
 @media (max-width: 1280px) {
   .workspace {
-    grid-template-columns: 288px 1fr 290px;
-    gap: 10px;
-    padding: 10px;
+    grid-template-columns: 224px 1fr 250px;
+    gap: 8px;
+    padding: 8px;
   }
   .tool-btn {
-    padding: 11px 10px;
-    gap: 7px;
+    padding: 8px 6px;
+    gap: 5px;
+    font-size: 0.78rem;
+  }
+  .tool-ico {
+    width: 17px;
+    height: 17px;
   }
 }
 
