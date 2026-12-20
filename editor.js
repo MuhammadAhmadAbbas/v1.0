@@ -15,8 +15,8 @@
   const CONFIG = {
     cols: 9,
     rows: 6,
-    cellSize: 110,
-    padding: 60,
+    cellSize: 84,
+    padding: 48,
     logicalWidth: 760,
     logicalHeight: 520,
   };
@@ -851,9 +851,9 @@
         state.edges.set(key, comp);
       };
 
-      add("source", "2,1", "2,2", 10);
-      add("resistor", "2,1", "3,1", 100);
-      add("resistor", "3,1", "4,1", 100);
+      add("source", "2,1", "2,2", 12);
+      add("resistor", "2,1", "3,1", 1000);
+      add("resistor", "3,1", "4,1", 1000);
       add("switch", "4,1", "4,2", 0);
       add("wire", "4,2", "3,2");
       add("wire", "3,2", "2,2");

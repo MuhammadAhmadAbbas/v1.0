@@ -334,7 +334,7 @@
   function formatCurrent(amps) {
     const abs = Math.abs(amps);
     if (abs < 1e-9) return "0.00 A";
-    if (abs < 1e-3) return `${(amps * 1e6).toFixed(1)} µA`;
+    if (abs < 1e-4) return `${(amps * 1e6).toFixed(1)} µA`;
     if (abs < 1) return `${(amps * 1e3).toFixed(2)} mA`;
     return `${amps.toFixed(3)} A`;
   }
@@ -355,8 +355,11 @@
   }
 
   function formatVoltage(volts) {
-    const clean = Math.abs(volts) < 1e-9 ? 0 : volts;
-    return `${clean.toFixed(2)}V`;
+    const abs = Math.abs(volts);
+    if (abs < 1e-9) return "0.00V";
+    if (abs < 1e-4) return `${(volts * 1e6).toFixed(1)}µV`;
+    if (abs < 1) return `${(volts * 1e3).toFixed(2)}mV`;
+    return `${volts.toFixed(2)}V`;
   }
 
   /**
@@ -716,7 +719,7 @@
         const { branches, level, maxLevel } = computePulseSchedule(state.edges, edgeFlows);
         const phase = state.demoPaused
           ? state.demoFrozenPhase || 0
-          : ((timestampSec * 0.16) % 1);
+          : ((timestampSec * 0.12) % 1);
         state.demoCurrentPhase = phase;
 
         for (const br of branches) {
@@ -1003,7 +1006,7 @@
     const inMidY = (pP.y + pM.y) / 2;
     const dxIn = pM.x - pP.x;
     const dyIn = pM.y - pP.y;
-    const cell = Math.hypot(dxIn, dyIn) || 110;
+    const cell = Math.hypot(dxIn, dyIn) || 84;
 
     let fx = 0;
     let fy = 0;

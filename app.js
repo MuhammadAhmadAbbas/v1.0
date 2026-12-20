@@ -563,7 +563,17 @@
   // --------------------------------------------------------------------------
   // Results, Quiz Target Sync & Live MNA Matrix Inspector
   // --------------------------------------------------------------------------
+  function formatVoltageSmart(volts) {
+    const abs = Math.abs(volts);
+    if (abs < 1e-9) return "0.00 V";
+    if (abs < 1e-4) return `${(volts * 1e6).toFixed(2)} µV`;
+    if (abs < 1) return `${(volts * 1e3).toFixed(2)} mV`;
+    return `${volts.toFixed(3)} V`;
+  }
+
   function formatNum(val, unit) {
+    if (unit === "V") return formatVoltageSmart(val);
+    if (unit === "A") return formatCurrentSmart(val);
     const clean = Math.abs(val) < 1e-10 ? 0 : val;
     return `${clean.toFixed(4)} ${unit}`;
   }
@@ -571,7 +581,7 @@
   function formatCurrentSmart(amps) {
     const abs = Math.abs(amps);
     if (abs < 1e-9) return "0.00 mA";
-    if (abs < 1e-3) return `${(amps * 1e6).toFixed(2)} µA`;
+    if (abs < 1e-4) return `${(amps * 1e6).toFixed(2)} µA`;
     if (abs < 1) return `${(amps * 1e3).toFixed(2)} mA`;
     return `${amps.toFixed(3)} A`;
   }
@@ -686,7 +696,7 @@
       const nodeName = sol.nodeMap.get(info.dot);
       const v = voltageByName.get(nodeName) ?? 0;
       html += `<div class="probe-title">Node ${nodeName}</div>`;
-      html += `<div>Voltage: <strong>${v.toFixed(4)} V</strong></div>`;
+      html += `<div>Voltage: <strong>${formatVoltageSmart(v)}</strong></div>`;
     } else if (info.edge) {
       const a = info.edge.n1;
       const b = info.edge.n2;
@@ -703,9 +713,9 @@
 
         html += `<div class="probe-title">${comp.label} (${comp.type})</div>`;
         if (comp.type === "wire") {
-          html += `<div>Node ${n1Name}: <strong>${v1.toFixed(4)} V</strong></div>`;
+          html += `<div>Node ${n1Name}: <strong>${formatVoltageSmart(v1)}</strong></div>`;
         } else {
-          html += `<div>Nodes: <strong>${n1Name}</strong> (${v1.toFixed(2)}V) → <strong>${n2Name}</strong> (${v2.toFixed(2)}V)</div>`;
+          html += `<div>Nodes: <strong>${n1Name}</strong> (${formatVoltageSmart(v1)}) → <strong>${n2Name}</strong> (${formatVoltageSmart(v2)})</div>`;
         }
         html += `<div>Current: <strong>${formatCurrentSmart(cur)}</strong></div>`;
       }
@@ -733,7 +743,13 @@
     const fmtPhasor = (mag, phaseDeg, unitStr) => {
       const cleanMag = Math.abs(mag) < 1e-10 ? 0 : mag;
       const cleanAng = Math.abs(phaseDeg) < 1e-6 || cleanMag === 0 ? 0 : phaseDeg;
-      return `${cleanMag.toFixed(4)} ${unitStr} ∠ ${cleanAng.toFixed(2)}°`;
+      const magText =
+        unitStr === "V"
+          ? formatVoltageSmart(cleanMag)
+          : unitStr === "A"
+          ? formatCurrentSmart(cleanMag)
+          : `${cleanMag.toFixed(4)} ${unitStr}`;
+      return `${magText} ∠ ${cleanAng.toFixed(2)}°`;
     };
 
     const nodeRows = result.nodeVoltages
@@ -755,7 +771,7 @@
           <td>${
             result.isAC
               ? `${formatCurrentSmart(b.mag)} ∠ ${(Math.abs(b.phaseDeg) < 1e-6 ? 0 : b.phaseDeg).toFixed(2)}°`
-              : formatNum(b.current, "A")
+              : formatCurrentSmart(b.current)
           }</td>
         </tr>`
       )
@@ -767,7 +783,7 @@
         (p) => `
         <tr>
           <td><strong>${p.label}</strong></td>
-          <td>${p.vDrop.toFixed(2)} V</td>
+          <td>${formatVoltageSmart(p.vDrop)}</td>
           <td>${formatCurrentSmart(p.current)}</td>
           <td>${formatPower(p.power)}</td>
         </tr>`
@@ -1135,7 +1151,7 @@
         drawCrosshair(hx, hy);
         drawDot(hx, hy, curveColor, 4.5);
         const pinTag = graphHover.pinned ? " [Pinned]" : "";
-        hoverText = ` · Cursor${pinTag}: <strong>${hv.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(hi)}</strong>`;
+        hoverText = ` · Cursor${pinTag}: <strong>${formatVoltageSmart(hv)}</strong>, <strong>${formatCurrentSmart(hi)}</strong>`;
       }
       ctx.restore();
 
@@ -1143,11 +1159,11 @@
       ctx.fillStyle = tickColor;
       ctx.font = "10px Inter, system-ui, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`${vAtU(uMin).toFixed(1)}V`, pad.l, pad.t + ph + 14);
+      ctx.fillText(formatVoltageSmart(vAtU(uMin)), pad.l, pad.t + ph + 14);
       ctx.textAlign = "center";
-      ctx.fillText(`${vAtU((uMin + uMax) / 2).toFixed(1)}V`, pad.l + pw / 2, pad.t + ph + 14);
+      ctx.fillText(formatVoltageSmart(vAtU((uMin + uMax) / 2)), pad.l + pw / 2, pad.t + ph + 14);
       ctx.textAlign = "right";
-      ctx.fillText(`${vAtU(uMax).toFixed(1)}V`, pad.l + pw, pad.t + ph + 14);
+      ctx.fillText(formatVoltageSmart(vAtU(uMax)), pad.l + pw, pad.t + ph + 14);
       ctx.fillText(formatCurrentSmart(iAtV(vMin)), pad.l - 4, pad.t + 8);
       ctx.fillText(formatCurrentSmart(iAtV(vMaxPlot)), pad.l - 4, pad.t + ph);
 
@@ -1157,7 +1173,7 @@
       ctx.textAlign = "left";
       ctx.fillText(`DC V–I: ${comp.label}  ● Op. Point`, pad.l, 14);
 
-      targetReadout.innerHTML = `<strong>${comp.label}</strong> Op: <strong>${vOp.toFixed(3)} V</strong>, <strong>${formatCurrentSmart(iOp)}</strong>${hoverText}`;
+      targetReadout.innerHTML = `<strong>${comp.label}</strong> Op: <strong>${formatVoltageSmart(vOp)}</strong>, <strong>${formatCurrentSmart(iOp)}</strong>${hoverText}`;
       return;
     }
 
@@ -1242,7 +1258,7 @@
         drawDot(graphHover.x, pyV, curveColor, 4.5);
         drawDot(graphHover.x, pyI, currentColor, 4.5);
         const pinTag = graphHover.pinned ? " [Pinned]" : "";
-        hoverText = ` ·${pinTag} t=<strong>${tMs.toFixed(2)} ms</strong>, v=<strong>${vInst.toFixed(3)} V</strong>, i=<strong>${formatCurrentSmart(iInst)}</strong>`;
+        hoverText = ` ·${pinTag} t=<strong>${tMs.toFixed(2)} ms</strong>, v=<strong>${formatVoltageSmart(vInst)}</strong>, i=<strong>${formatCurrentSmart(iInst)}</strong>`;
       }
       ctx.restore();
 
@@ -1255,25 +1271,25 @@
       ctx.fillText(`${tAtU((uMin + uMax) / 2).toFixed(1)} ms`, pad.l + pw / 2, pad.t + ph + 14);
       ctx.textAlign = "right";
       ctx.fillText(`${tAtU(uMax).toFixed(1)} ms`, pad.l + pw, pad.t + ph + 14);
-      ctx.fillText(`+${(vPeak * valAtV(vMin)).toFixed(1)}V`, pad.l - 4, pad.t + 8);
-      ctx.fillText(`${(vPeak * valAtV(vMaxPlot)).toFixed(1)}V`, pad.l - 4, pad.t + ph);
+      ctx.fillText(`+${formatVoltageSmart(vPeak * valAtV(vMin))}`, pad.l - 4, pad.t + 8);
+      ctx.fillText(formatVoltageSmart(vPeak * valAtV(vMaxPlot)), pad.l - 4, pad.t + ph);
 
       // Unclipped Legend (2 lines on narrow canvas, 1 line on wide canvas)
       ctx.font = "600 10px Inter, system-ui, sans-serif";
       ctx.textAlign = "left";
       if (W < 360) {
         ctx.fillStyle = curveColor;
-        ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 12);
+        ctx.fillText(`— v(t) (${formatVoltageSmart(vPeak)}p)`, pad.l, 12);
         ctx.fillStyle = currentColor;
         ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l, 25);
       } else {
         ctx.fillStyle = curveColor;
-        ctx.fillText(`— v(t) (${vPeak.toFixed(2)}Vp)`, pad.l, 14);
+        ctx.fillText(`— v(t) (${formatVoltageSmart(vPeak)}p)`, pad.l, 14);
         ctx.fillStyle = currentColor;
         ctx.fillText(`— i(t) (${formatCurrentSmart(iPeak)}p)`, pad.l + 135, 14);
       }
 
-      targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong>${hoverText}`;
+      targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${formatVoltageSmart(vRms)} rms, ${formatCurrentSmart(iRms)} rms · <strong>f=${freq} Hz</strong>${hoverText}`;
       return;
     } else {
       // V-I Lissajous Curve
@@ -1332,7 +1348,7 @@
         drawCrosshair(bestPt.px, bestPt.py);
         drawDot(bestPt.px, bestPt.py, lissajousColor, 5);
         const pinTag = graphHover.pinned ? " [Pinned]" : "";
-        hoverText = ` ·${pinTag} θ=${bestPt.deg}°, v=<strong>${bestPt.vInst.toFixed(3)} V</strong>, i=<strong>${formatCurrentSmart(bestPt.iInst)}</strong>`;
+        hoverText = ` ·${pinTag} θ=${bestPt.deg}°, v=<strong>${formatVoltageSmart(bestPt.vInst)}</strong>, i=<strong>${formatCurrentSmart(bestPt.iInst)}</strong>`;
       }
       ctx.restore();
 
@@ -1340,9 +1356,9 @@
       ctx.fillStyle = tickColor;
       ctx.font = "10px Inter, system-ui, sans-serif";
       ctx.textAlign = "left";
-      ctx.fillText(`${vAtU(uMin).toFixed(1)}V`, pad.l, pad.t + ph + 14);
+      ctx.fillText(formatVoltageSmart(vAtU(uMin)), pad.l, pad.t + ph + 14);
       ctx.textAlign = "right";
-      ctx.fillText(`${vAtU(uMax).toFixed(1)}V`, pad.l + pw, pad.t + ph + 14);
+      ctx.fillText(formatVoltageSmart(vAtU(uMax)), pad.l + pw, pad.t + ph + 14);
       ctx.fillText(formatCurrentSmart(iAtV(vMin)), pad.l - 4, pad.t + 8);
       ctx.fillText(formatCurrentSmart(iAtV(vMaxPlot)), pad.l - 4, pad.t + ph);
 
@@ -1351,7 +1367,7 @@
       ctx.textAlign = "left";
       ctx.fillText(`AC V–I Lissajous: ${comp.label} (Δθ = ${deltaDeg.toFixed(1)}°)`, pad.l, 14);
 
-      targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${vRms.toFixed(3)} Vrms, ${formatCurrentSmart(iRms)} rms · Δθ=${deltaDeg.toFixed(1)}°${hoverText}`;
+      targetReadout.innerHTML = `<strong>${comp.label}</strong>: ${formatVoltageSmart(vRms)} rms, ${formatCurrentSmart(iRms)} rms · Δθ=${deltaDeg.toFixed(1)}°${hoverText}`;
       return;
     }
   }
@@ -1534,7 +1550,7 @@
       );
     }
     const summaryNodes = nodeVoltages
-      .map((n) => `${n.name}: ${n.voltage.toFixed(2)}V`)
+      .map((n) => `${n.name}: ${formatVoltageSmart(n.voltage)}`)
       .join(", ");
 
     mathContent.innerHTML = `
@@ -1719,8 +1735,8 @@
     }
 
     const vStr = th.isAC
-      ? `${th.vThMag.toFixed(4)} V ∠ ${th.vThPhaseDeg.toFixed(2)}°`
-      : `${th.vTh.toFixed(4)} V`;
+      ? `${formatVoltageSmart(th.vThMag)} ∠ ${th.vThPhaseDeg.toFixed(2)}°`
+      : formatVoltageSmart(th.vTh);
     const iNStr = !Number.isFinite(th.iNMag)
       ? "∞ A (Ideal Voltage Port)"
       : th.isAC
@@ -2093,7 +2109,7 @@
     const loadLines = powerInfo.rows
       .filter((r) => r.role === "Dissipated")
       .slice(0, 6)
-      .map((r) => `${r.label}: ${formatCurrentSmart(r.current)} (ΔV=${r.vDrop.toFixed(2)}V)`)
+      .map((r) => `${r.label}: ${formatCurrentSmart(r.current)} (ΔV=${formatVoltageSmart(r.vDrop)})`)
       .join(" · ") || "—";
 
     // Step 4: Power conservation
