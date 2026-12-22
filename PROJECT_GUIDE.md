@@ -41,7 +41,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 6. **Singularity & `NaN` Guards:** Rejects pivots `< 1e-12` and checks `Number.isFinite` on all outputs.
 
 ### C. Interactive Infinite HTML5 Canvas & EDA Studio UI (`editor.js`, `renderer.js`, `index.html`, `style.css`)
-- **Infinite CAD Grid & HiDPI:** Unbounded integer grid `(x, y)` with minor gridlines, 5-cell major gridlines, faint `(0, 0)` origin crosshair, centered empty-canvas hint, and crisp `window.devicePixelRatio` rendering across `minGx..maxGx`, `minGy..maxGy`.
+- **Infinite CAD Grid & HiDPI:** Unbounded integer grid `(x, y)` (`84px` cell spacing, `48px` padding in `editor.js`) with minor gridlines, 5-cell major gridlines, faint `(0, 0)` origin crosshair, centered empty-canvas hint, and crisp `window.devicePixelRatio` rendering across `minGx..maxGx`, `minGy..maxGy`.
 - **Zoom, Pan & Floating HUD:**
   - Mouse-wheel zoom centered on the cursor (`0.4x` to `3.0x`).
   - Topbar zoom controls + floating bottom-right glassmorphic **Zoom HUD** (`− | 100% | + | Reset`).
@@ -49,7 +49,8 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
   - `screenToWorld(sx, sy)` and `worldToScreen(wx, wy)` keep hit-testing and grid snapping accurate at any zoom level.
 - **EDA Studio Layout, Theme Toggle, Status Bar & Toasts:**
   - Single-row top toolbar with direct 1-click buttons (`Undo`, `Redo`, `▶ Run`, `Pulse Flow`, `Heatmap`, `V–I Graph`, `Current Division`, `Save`, `Load`, `PNG`, `Example`, `Self-Tests`, `Lab ▾`, `Clear`, `Focus`, `☀ Light / 🌙 Dark`, `?`), **Focus (`F`)** mode, 2-column categorized icon palette (**Tools**, **Sources**, **Elements & Meters**), maximized center grid, unified **Pinned Inspector + Vertical 5-Tab Analysis & Lab** (`Results`, `Library & Quiz`, `Solver Math`, `V–I Graph`, `Thevenin`), `28px` bottom **Status Bar**, vertical **KPI Summary Tiles**, and auto-fading **Toast Notifications** (`showToast`).
-  - Smart non-overlapping 2-line component labels with background pills and deduplicated node voltage badges (`bestNodeKeyByName`).
+  - Smart non-overlapping 2-line component labels with background pills, deduplicated node voltage badges (`bestNodeKeyByName`), and automatic unit scaling (`mV`/`µV` and `mA`/`µA` for small values via `formatVoltageSmart`/`formatCurrentSmart` across all tables, badges, hover probes, graphs, and steps).
+  - **Example** button (`loadSeriesExample`) loads a `12 V` DC source with two `1 kΩ` resistors (`6.00 V` midpoint, `6.00 mA` current).
 - **Editing & History:**
   - Click-to-place on grid edges or dots; drag with **Wire** tool for L-shaped orthogonal wires.
   - `R` rotates placement by `90°` (and flips polarity on selected polarized components).
@@ -74,7 +75,7 @@ Before solving, `solveCircuit` catches invalid circuits and returns `errorEdges`
 
 ### E. Real-Time Animation, Power Table & Hover Probe
 - **Logarithmic DC & Oscillating AC Animation:** `computeEdgeFlows` propagates complex KCL currents `{ re, im }` across all wire trees via post-order DFS. For DC circuits, `requestAnimationFrame` animates glowing dots unidirectionally (`+` to `−`) with speed/size scaled logarithmically (`Math.log10(|I| * 1e6)`). For AC circuits, dots oscillate sinusoidally back and forth with phase `atan2(im, re)`.
-- **Pulse Flow & Current Division Simulation (`computePulseSchedule`, `buildDynamicCalculationSteps`):** Toggling **Pulse Flow** or clicking **Simulate Current Division** collapses non-branching series chains into synchronized branch paths with longest-path topological levels so parallel branches of different wire lengths always split and merge at the exact same instant, animated with glowing pulses and current pill badges (`2.4A`, `1.6A`, `0.8A`) alongside a 4-step **Calculation Steps** card (**Pause/Play**, **Replay**).
+- **Pulse Flow & Current Division Simulation (`computePulseSchedule`, `buildDynamicCalculationSteps`):** Toggling **Pulse Flow** or clicking **Simulate Current Division** collapses non-branching series chains into synchronized branch paths with longest-path topological levels (`0.12` cycles/sec) so parallel branches of different wire lengths always split and merge at the exact same instant, animated with glowing pulses and current pill badges (`2.4A`, `1.6A`, `0.8A`) alongside a 4-step **Calculation Steps** card (**Pause/Play**, **Replay**).
 - **Live Switch Toggling:** Clicking any **Switch** while the simulation is running toggles it open/closed and immediately re-solves without stopping the animation.
 - **Power Analysis Table (`buildPowerAnalysis`):** Lists each component's voltage drop (`ΔV`), current (`µA`/`mA`/`A`), and average real power ($P = \text{Re}(\tilde{V}\tilde{I}^*)$ in `µW`/`mW`/`W`), plus **Total Supplied**, **Total Dissipated**, and **Conservation Error (`0.00%`)**.
 - **Hover Probe (`handleHoverProbe`):** Hovering over any solved node, wire, or component displays a floating multimeter tooltip (`#probe-tooltip`) with exact node voltage and branch current.

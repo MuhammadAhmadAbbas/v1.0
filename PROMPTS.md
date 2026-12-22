@@ -47,6 +47,9 @@ A plain, beginner-friendly log of all project prompts, written in everyday words
 | Phase 4 | 4.15 Interactive Zoom, Hover & Full-Wave Graph Controls | `index.html`, `style.css`, `app.js` |
 | Phase 4 | 4.16 Clearer Light Mode Dots & Slower Graph Pointer | `renderer.js`, `app.js` |
 | Phase 4 | 4.17 Clearer Color Difference Between Resistors in Heatmap | `renderer.js` |
+| Phase 4 | 4.18 Slightly Slower Current Division Pulses | `renderer.js` |
+| Phase 4 | 4.19 Closer Grid Dots in Sync | `editor.js`, `renderer.js` |
+| Phase 4 | 4.20 Auto Millivolts & Milliamps + 12 V / 1 kΩ Example | `app.js`, `renderer.js`, `editor.js` |
 
 ---
 
@@ -275,6 +278,21 @@ A plain, beginner-friendly log of all project prompts, written in everyday words
 - **Prompt:**
   > In Heatmap Mode, resistors with different power levels look too similar. Make the coolest resistor blue and the hottest resistor bright red with smooth colors in between so every resistor clearly stands out from the others, and show each resistor's power number next to it.
 - **Outcome:** Updated Heatmap Mode to compare resistors from coolest (`0.0`, blue) to hottest (`1.0`, red) with smooth colors, thicker glow on hotter resistors, and power numbers (`mW` / `W`) on resistor labels.
+
+### 4.18 Slightly Slower Current Division Pulses
+- **Prompt:**
+  > Keep the regular current flow dots at their normal speed, and slow down only the Current Division pulses a little bit so they are easier to watch while still splitting and meeting back in sync.
+- **Outcome:** Kept normal DC/AC dot speeds unchanged and tuned the Pulse Flow / Current Division speed to `0.12` cycles/sec while keeping parallel branch timing synchronized.
+
+### 4.19 Closer Grid Dots in Sync
+- **Prompt:**
+  > Bring the grid dots closer together so circuits look tighter and neater, while keeping part placement, snapping, and labels lined up cleanly.
+- **Outcome:** Reduced grid dot spacing in `editor.js` (`84px` cells, `48px` edge padding) and synced `renderer.js` symbols and non-overlapping labels.
+
+### 4.20 Auto Millivolts & Milliamps + 12 V / 1 kΩ Example
+- **Prompt:**
+  > When currents or voltages are very small (like `0.0006 A` or `0.008 V`), automatically show them in milliamps (`0.60 mA`) and millivolts (`8.00 mV`) everywhere results are displayed. Also change the built-in Example circuit to `12 V` with two `1 kΩ` resistors.
+- **Outcome:** Added automatic `mV`/`µV` and `mA`/`µA` scaling across all result tables, corner tags, hover readings, graphs, and calculation steps, and updated the **Example** button to `12 V` + two `1 kΩ` resistors (`6.00 V` midpoint, `6.00 mA` current).
 
 ---
 
