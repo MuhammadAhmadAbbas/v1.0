@@ -50,6 +50,7 @@ A plain, beginner-friendly log of all project prompts, written in everyday words
 | Phase 4 | 4.18 Slightly Slower Current Division Pulses | `renderer.js` |
 | Phase 4 | 4.19 Closer Grid Dots in Sync | `editor.js`, `renderer.js` |
 | Phase 4 | 4.20 Auto Millivolts & Milliamps + 12 V / 1 kΩ Example | `app.js`, `renderer.js`, `editor.js` |
+| Phase 4 | 4.21 Slower Dots for Small Currents, Faster Dots for Big Currents | `renderer.js` |
 
 ---
 
@@ -293,6 +294,11 @@ A plain, beginner-friendly log of all project prompts, written in everyday words
 - **Prompt:**
   > When currents or voltages are very small (like `0.0006 A` or `0.008 V`), automatically show them in milliamps (`0.60 mA`) and millivolts (`8.00 mV`) everywhere results are displayed. Also change the built-in Example circuit to `12 V` with two `1 kΩ` resistors.
 - **Outcome:** Added automatic `mV`/`µV` and `mA`/`µA` scaling across all result tables, corner tags, hover readings, graphs, and calculation steps, and updated the **Example** button to `12 V` + two `1 kΩ` resistors (`6.00 V` midpoint, `6.00 mA` current).
+
+### 4.21 Slower Dots for Small Currents, Faster Dots for Big Currents
+- **Prompt:**
+  > Change the current animation so wires with smaller currents move visibly slower and wires with larger currents move visibly faster, making it easy to see which path carries more electricity.
+- **Outcome:** Updated `renderer.js` to compare each branch's current against the largest current in the circuit so low-current paths drift slowly and high-current paths flow briskly (and AC waves swing wider).
 
 ---
 

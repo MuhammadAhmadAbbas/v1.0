@@ -785,11 +785,19 @@
           ctx.restore();
         }
       } else {
+        let iMax = 0;
+        for (const flow of edgeFlows.values()) {
+          if (flow.skipDots) continue;
+          const m = Math.abs(flow.current);
+          if (m > iMax) iMax = m;
+        }
+
         for (const flow of edgeFlows.values()) {
         if (flow.skipDots) continue;
         const mag = Math.abs(flow.current);
         if (mag < 1e-9) continue;
 
+        const rel = iMax > 1e-12 ? mag / iMax : 0;
         const logMag = Math.max(0, Math.log10(mag * 1e6));
         const baseRadius = Math.min(5.2, 2.0 + 0.42 * logMag);
         const dotCount = 2;
@@ -806,7 +814,7 @@
           const pEnd = toPx(pB.x, pB.y);
           const phaseRad = Math.atan2(flow.im || 0, flow.re || 0);
           const osc = Math.sin(timestampSec * omegaVisual + phaseRad);
-          const ampFrac = Math.min(0.2, 0.06 + 0.02 * logMag);
+          const ampFrac = Math.min(0.28, 0.05 + 0.22 * Math.pow(rel, 0.7));
           const rNow = baseRadius * (0.65 + 0.35 * Math.abs(osc));
 
           for (let i = 0; i < dotCount; i++) {
@@ -823,7 +831,7 @@
           const toPt = parseKey(flow.current >= 0 ? flow.n2 : flow.n1);
           const pStart = toPx(fromPt.x, fromPt.y);
           const pEnd = toPx(toPt.x, toPt.y);
-          const speed = 0.25 + 0.26 * logMag; // cells per second
+          const speed = 0.14 + 0.12 * logMag + 1.35 * Math.pow(rel, 0.7); // cells per second
 
           for (let i = 0; i < dotCount; i++) {
             const t = (timestampSec * speed + i / dotCount) % 1;
